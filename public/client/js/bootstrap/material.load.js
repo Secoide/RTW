@@ -48,6 +48,8 @@ export async function carregarMateriaisCompleto() {
 
   if (!dados) return;
 
+  const listaAtual = state.listasOS.find(lista => Number(lista.id) === Number(state.listaSelecionada));
+  aplicarColunasPorEstagio(listaAtual?.status);
   await carregarCusto();
   atualizarFiltroCategoriasMaterial();
   const listaVisivel = aplicarFiltros();
@@ -55,8 +57,6 @@ export async function carregarMateriaisCompleto() {
   atualizarResumo(listaVisivel);
 
   const resumo = calcularResumoMateriais(dados);
-  const listaAtual = state.listasOS.find(lista => Number(lista.id) === Number(state.listaSelecionada));
-  aplicarColunasPorEstagio(listaAtual?.status);
 
   $("#materialDetalheTitulo").text(listaAtual?.titulo || "Lista de materiais");
   $("#materialDetalheResumo").text(`${getTituloEstagio(listaAtual?.status)} | ${resumo.itens} item(ns) | Qtd. ${resumo.quantidade} | ${resumo.status}`);
@@ -72,7 +72,7 @@ export async function carregarMateriaisCompleto() {
 }
 
 function aplicarColunasPorEstagio(status) {
-  const estagio = String(status || "").toLowerCase();
+  const estagio = String(status || "orcamento").toLowerCase();
   const classes = [
     "material-estagio-orcamento",
     "material-estagio-engenharia",
@@ -83,5 +83,9 @@ function aplicarColunasPorEstagio(status) {
 
   $("#listaMaterial")
     .removeClass(classes.join(" "))
-    .addClass(`material-estagio-${estagio || "orcamento"}`);
+    .addClass(`material-estagio-${estagio}`);
+
+  const exibeSeparacao = estagio !== "orcamento" && estagio !== "engenharia";
+  $("#filtroAtendidosMaterial, #filtroCompradosMaterial").prop("hidden", !exibeSeparacao);
+  $("#chkOcultarAtendidos, #chkOcultarComprados").prop("disabled", !exibeSeparacao);
 }

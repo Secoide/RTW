@@ -1,4 +1,5 @@
 const connection = require('../config/db');
+const { cargoVinculadoAoSetorSQL } = require('./colaborador-setor.model');
 
 async function getCargos() {
   const [rows] = await connection.query(`
@@ -23,12 +24,12 @@ ORDER BY cat.categoria, c.cargo;
 // Buscar cargo por ID do setor
 async function getCargoByIdSetor(idSetor) {
   const [rows] = await connection.query(`
-      SELECT c.id AS id_cargo, c.cargo
-        FROM setor_cargo sc
-          JOIN tb_cargos c ON c.id = sc.idcargo
-            WHERE sc.idsetor = ?
-              ORDER BY c.cargo ASC;
-  `, [idSetor, idSetor]);
+    SELECT c.id AS id_cargo, c.cargo
+    FROM tb_cargos c
+    JOIN tb_setores s ON s.id_catnvl = ?
+    WHERE ${cargoVinculadoAoSetorSQL}
+    ORDER BY c.cargo ASC;
+  `, [idSetor]);
 
   return rows || [];  // sempre retorna array
 }

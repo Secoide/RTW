@@ -1,11 +1,14 @@
 
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
+import { carregarPermissoesDinamicas, podeAcaoRH } from "../../state/role.js";
 import {
     preencherCbxColaborador,
     preencherCbxCliente
 } from "./populate-combobox.js";
 
 async function open_form_AnexarIntegracao(idColab, idIntegracao) {
+    await carregarPermissoesDinamicas();
+    if (!podeAcaoRH('anexarIntegracao')) return;
     const $wrap = $('#form_anexarIntegracao');
 
     try {

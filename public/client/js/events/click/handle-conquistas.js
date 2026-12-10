@@ -1,4 +1,21 @@
+import { podeAcaoRH } from "../../state/role.js";
+
 export const MAPA_CONQUISTAS = {
+    CONSCIENCIA_AMBIENTAL: {
+        icone: '🌿',
+        nome: 'Consciência Ambiental',
+        descricao: 'Participou de ações de reciclagem, descarte correto ou redução de desperdício.'
+    },
+    ACAO_SOLIDARIA: {
+        icone: '🤲',
+        nome: 'Ação Solidária',
+        descricao: 'Participou de campanhas sociais, arrecadações ou voluntariado.'
+    },
+    CAMPANHA_SOS: {
+        icone: '🛟',
+        nome: 'Campanha SOS',
+        descricao: 'Reconhece colaboradores que ajudaram em ações de apoio a pessoas afetadas por desastres ambientais ou outras situações de emergência.'
+    },
     CIPA: {
         icone: '♻️',
         nome: 'Membro da CIPA',
@@ -229,6 +246,7 @@ export function initaddConquistas() {
         'click.conquistas',
         '#btAdicionarConquista',
         async function () {
+            if (!podeAcaoRH('adicionarConquista')) return;
             const $botao = $(this);
 
             if ($botao.data('salvando'))
@@ -320,18 +338,18 @@ export function initaddConquistas() {
             if (!tipo || !idColaborador)
                 return;
 
-            abrirMenuConquista(event, idColaborador, tipo);
+            abrirMenuConquista(event, idColaborador, tipo, $(this).attr('data-competencia'));
         }
     );
 
 }
 
-function abrirMenuConquista(event, idColaborador, tipo) {
+function abrirMenuConquista(event, idColaborador, tipo, competencia) {
     $('.menuConquistaManual').remove();
 
     const $menu = $(`
         <div class="menuConquistaManual">
-            <button type="button" class="removerConquistaManual">
+            <button type="button" class="removerConquistaManual" data-rh-acao="excluirConquista">
                 Remover medalha
             </button>
         </div>
@@ -345,6 +363,7 @@ function abrirMenuConquista(event, idColaborador, tipo) {
     $('body').append($menu);
 
     $menu.find('.removerConquistaManual').on('click', async function () {
+        if (!podeAcaoRH('excluirConquista')) return;
         const confirmar = confirm('Remover esta medalha manual?');
         if (!confirmar)
             return;
@@ -352,7 +371,8 @@ function abrirMenuConquista(event, idColaborador, tipo) {
         try {
             await $.ajax({
                 url: `/api/colaboradores/conquista/${idColaborador}/${encodeURIComponent(tipo)}`,
-                method: 'DELETE'
+                method: 'DELETE',
+                data: ['DESTAQUE_MES', 'CIPA'].includes(tipo) ? { competencia } : {}
             });
 
             $('.menuConquistaManual').remove();
@@ -382,6 +402,10 @@ export async function carregarConquistasColaborador(
 
     $lista.empty();
 
+    const anosCipa = [...new Set(dados.filter(c => c.tipo === 'CIPA')
+        .map(c => String(c.data_conquista || '').slice(0, 4))
+        .filter(ano => /^\d{4}$/.test(ano)))].sort();
+
     dados.forEach(c => {
 
         const item =
@@ -395,17 +419,26 @@ export async function carregarConquistasColaborador(
             ).toLocaleDateString(
                 'pt-BR'
             );
+        const competencia = String(c.data_conquista || '').slice(0, c.tipo === 'CIPA' ? 4 : 7);
+        const mesPorExtenso = c.tipo === 'DESTAQUE_MES'
+            ? new Date(`${competencia}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+            : '';
+        const dataExibida = c.tipo === 'DESTAQUE_MES'
+            ? mesPorExtenso.charAt(0).toUpperCase() + mesPorExtenso.slice(1)
+            : c.tipo === 'CIPA' ? competencia : data;
         let classdestaque = '';
         if (item.nome == "Destaque do Ano"){
             classdestaque = "cardConquistaGold"
         }
-        const tooltip = `${item.nome}\n${item.descricao}\nData: ${data}\nClique com o botão direito para remover medalhas manuais.`;
+        const historico = c.tipo === 'CIPA' ? `Anos na CIPA: ${anosCipa.join(', ')}` : `Data: ${data}`;
+        const tooltip = `${item.nome}\n${item.descricao}\n${historico}\nClique com o botão direito para remover medalhas manuais.`;
 
         $lista.append(`
             
       <div
             class="cardConquista ${classdestaque}"
             data-tipo="${c.tipo}"
+            data-competencia="${escapeAttr(competencia)}"
             title="${escapeAttr(tooltip)}">
 
             <div class="icone">
@@ -417,7 +450,7 @@ export async function carregarConquistasColaborador(
             </div>
 
             <div class="data">
-                ${data}
+                ${dataExibida}
             </div>
 
         </div>

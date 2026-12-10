@@ -24,12 +24,16 @@ function initChatSocket(wss) {
 
       if (!data || typeof data !== "object") return;
 
+      // 🔐 Remetente sempre é o usuário da sessão autenticada
+      const remetente = ws.sessao?.nome;
+      if (!remetente) return;
+
       if (data.acao === "reacao_chat") {
         if (typeof data.mensagemId !== "string" || data.mensagemId.length > 100
           || !REACOES_CHAT.has(data.reacao) || !ws.usuario) return;
 
         const privado = data.tipo === "privado";
-        if (privado && ws.usuario !== data.usuario && ws.usuario !== data.destinatario) return;
+        if (privado && remetente !== data.usuario && remetente !== data.destinatario) return;
 
         const reacao = {
           acao: "reacao_chat",
@@ -50,7 +54,7 @@ function initChatSocket(wss) {
       if (!texto) return;
 
       const tipo = data.tipo === "privado" ? "privado" : "global";
-      const usuario = data.usuario || ws.usuario || "Usuario";
+      const usuario = remetente;
       const destinatario = String(data.destinatario || "").trim();
 
       const payload = {

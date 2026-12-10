@@ -1,5 +1,6 @@
 
 import { carregarOSComColaboradores } from "../../services/api/programacao-service.js";
+import { podeAcaoProgramacao } from "../../state/role.js";
 import { initFormCadCliente } from "./handle-cadcliente-submit.js";
 import { initFormCadSupervisor } from "./handle-cadsupervisor-submit.js";
 import { initFormCadCidade } from "./handle-cadcidade-submit.js";
@@ -34,13 +35,16 @@ export function initOSForm() {
 
         const botaoClicado = e.originalEvent?.submitter?.name || '';
         const form = this;
+        const origemGestao = form.dataset.origemOs === 'gestao';
+        const acao = botaoClicado === 'cadOS' ? 'adicionar' : botaoClicado === 'editOS' ? 'editar' : null;
+        if (!acao || (origemGestao ? acao !== 'adicionar' : !podeAcaoProgramacao(acao))) return;
 
         // Monte os dados de forma segura
         const params = $(form).serialize() + `&acao=${encodeURIComponent(botaoClicado)}`;
 
         try {
             const res = await $.ajax({
-                url: '/api/os/cad_OS',
+                url: origemGestao ? '/api/os/gestao/cadastrar' : '/api/os/cad_OS',
                 method: 'POST',
                 data: params,
                 dataType: 'json'
@@ -127,6 +131,7 @@ export function initOSForm() {
     // delega o evento ao document
     $(document).on("submit.osForm", "#formStatusOS", function (e) {
         e.preventDefault();
+        if (!podeAcaoProgramacao('editar')) return;
         // Serializa dados do form
         const formData = $(this).serialize();
 

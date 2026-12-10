@@ -12,6 +12,8 @@ import { initMaterialForm } from "../components/material/material.form.events.js
 import { initMaterialAutocompleteModal } from "../components/material/material.autocomplete.events.js";
 import { initMaterialAtributosModal } from "../components/material/material.atributos.events.js";
 import { initMaterialSave } from "../components/material/material.save.events.js";
+import { initBuscaOSMaterial } from "../components/material/material-os-select.js";
+import { initSugestoesLista } from "../components/material/material.sugestoes-lista.js";
 
 import {
   carregarVariacoes,
@@ -37,11 +39,13 @@ export async function initMaterial() {
   initMaterialAutocompleteModal();
   initMaterialAtributosModal();
   initMaterialSave();
+  initSugestoesLista();
 
   await carregarVariacoes();
   await carregarFornecedores();
   await carregarResponsaveisLista();
   await carregarOS();
+  initBuscaOSMaterial();
 
   await carregarMateriaisCompleto(); 
 }

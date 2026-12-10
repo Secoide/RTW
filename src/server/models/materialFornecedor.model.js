@@ -41,9 +41,11 @@ async function addFornecedor(data) {
       orcamento,
       observacao
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    SELECT id, ?, ?, ?, ?, ?, ?, ?, ?
+    FROM tb_materiais_os
+    WHERE id = ?
+    LOCK IN SHARE MODE
   `, [
-    data.id_material_os,
     data.id_fornecedor,
     data.valor,
     data.icms,
@@ -51,9 +53,11 @@ async function addFornecedor(data) {
     data.material_ok,
     data.prazo || 1,
     data.orcamento,
-    data.observacao
+    data.observacao,
+    data.id_material_os
   ]);
 
+  if (!res.affectedRows) throw new Error('Material da OS não encontrado.');
   return { insertId: res.insertId };
 }
 

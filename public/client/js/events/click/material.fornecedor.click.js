@@ -11,6 +11,7 @@ import { carregarFornecedores } from "../../services/api/material.api.js";
 import { montarSelectFornecedores } from "../../components/inputs/material.fornecedor.select.js";
 import { carregarMateriaisCompleto } from "../../bootstrap/material.load.js";
 import { atualizarBarraScore } from "../../utils/dom/score.render.js";
+import { calcularQuantidadeFaltante } from "../../utils/material.utils.js";
 
 export function initFornecedorClicks() {
   $(document).off(".materialFornecedor");
@@ -110,13 +111,7 @@ export function initFornecedorClicks() {
     try {
       $btn.data("deleting", true).prop("disabled", true);
       await deleteFornecedor(id);
-      await carregarMateriaisCompleto();
-      const lista = await getFornecedoresMaterial(idMaterial);
-      const $linha = $("#tableMaterial > tbody > tr[data-id]").filter(function () {
-        return String($(this).data("id")) === String(idMaterial);
-      });
-      $linha.after(renderTabelaFornecedores(lista, idMaterial));
-      atualizarScoresFornecedores();
+      await recarregarCotacoesDoMaterial(idMaterial);
     } catch (err) {
       console.error("Erro ao excluir fornecedor:", err);
       alert(err.responseJSON?.erro || "Não foi possível excluir o fornecedor. Tente novamente.");
@@ -146,7 +141,6 @@ export function initFornecedorClicks() {
     if ($btn.data("saving")) return;
 
     const $tr = $btn.closest("tr");
-    const $container = $btn.closest(".fornecedores-box");
 
     const valor = parseNumeroBR($tr.find(".valor").val());
     const icms = parseNumeroBR($tr.find(".input-icms").val() || 0);
@@ -216,14 +210,7 @@ export function initFornecedorClicks() {
         await carregarFornecedores();
       }
 
-      const listaAtualizada = await getFornecedoresMaterial(itemId);
-      const $linhaExpandida = $container.closest("tr");
-
-      $linhaExpandida.replaceWith(
-        renderTabelaFornecedores(listaAtualizada, itemId)
-      );
-
-      atualizarScoresFornecedores();
+      await recarregarCotacoesDoMaterial(itemId);
 
       if (!fornecedorEdicaoId && confirm("Fornecedor salvo. Ir para o proximo material?")) {
         await abrirProximoMaterialParaFornecedor(itemId, payload.id_fornecedor);
@@ -235,6 +222,16 @@ export function initFornecedorClicks() {
       $btn.data("saving", false).prop("disabled", false);
     }
   });
+}
+
+async function recarregarCotacoesDoMaterial(idMaterial) {
+  await carregarMateriaisCompleto();
+  const lista = await getFornecedoresMaterial(idMaterial);
+  const $linha = $("#tableMaterial > tbody > tr[data-id]").filter(function () {
+    return String($(this).data("id")) === String(idMaterial);
+  });
+  $linha.after(renderTabelaFornecedores(lista, idMaterial));
+  atualizarScoresFornecedores();
 }
 
 function criarLinhaFornecedor($container, id, idFornecedorPadrao = null, dadosEdicao = null) {
@@ -273,7 +270,7 @@ function criarLinhaFornecedor($container, id, idFornecedorPadrao = null, dadosEd
   $tbody.find(".novo-forn").remove();
 
   const item = state.dados.find(material => Number(material.id) === Number(id));
-  const quantidadePadrao = Number(item?.quantidade || 0);
+  const quantidadePadrao = calcularQuantidadeFaltante(item?.quantidade, item?.quantidade_separada);
 
   const linha = `
     <tr class="novo-forn">

@@ -23,6 +23,23 @@ app.use(express.urlencoded({ extended: true }));
 // Sessão centralizada
 app.use(sessionMiddleware);
 
+// Documentos pessoais (exames, atestados etc.) nunca são servidos como arquivo
+// estático: só pelas rotas autenticadas da API. Bloqueia também PDFs perdidos
+// dentro de /imagens (ex.: fotoperfil).
+app.use((req, res, next) => {
+  let caminho;
+  try {
+    caminho = path.posix.normalize(decodeURIComponent(req.path)).toLowerCase();
+  } catch {
+    return res.status(400).end();
+  }
+  if (caminho.startsWith("/documentos/") || caminho === "/documentos"
+    || (caminho.startsWith("/imagens/") && caminho.endsWith(".pdf"))) {
+    return res.status(404).end();
+  }
+  next();
+});
+
 // Arquivos estáticos (HTML, CSS, JS do front)
 app.use(express.static(path.join(__dirname, "../../public")));
 

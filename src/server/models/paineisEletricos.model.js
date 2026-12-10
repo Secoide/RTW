@@ -10,6 +10,15 @@ async function listarPaineis() {
   return rows;
 }
 
+async function listarPaineisParaOS() {
+  const [rows] = await connection.query(`
+    SELECT id_painel, numero_serie, atuacao_painel
+    FROM paineis_eletricos
+    ORDER BY criado_em DESC, id_painel DESC
+  `);
+  return rows;
+}
+
 async function buscarPainelPorId(id) {
   const [rows] = await connection.query(`
     SELECT *
@@ -227,6 +236,7 @@ async function deletarPainel(id) {
 
 module.exports = {
   listarPaineis,
+  listarPaineisParaOS,
   buscarPainelPorId,
   listarImagensPorPaineis,
   listarImagensPainel,

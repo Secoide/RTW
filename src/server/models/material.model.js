@@ -42,6 +42,18 @@ async function getCatalogoTransferencia(db = connection) {
   return [...materiais.values()];
 }
 
+async function getAtributosVariacoesTransferencia(ids, db = connection) {
+  if (!ids.length) return [];
+  const [rows] = await db.query(`
+    SELECT av.id_variacao, a.nome AS atributo, av.valor
+    FROM tb_materiais_atributos_valores av
+    JOIN tb_atributos a ON a.id = av.id_atributo
+    WHERE av.id_variacao IN (${ids.map(() => '?').join(', ')})
+    ORDER BY av.id_variacao, a.nome, av.valor
+  `, ids);
+  return rows;
+}
+
 let tabelaRelacionados;
 function garantirRelacionados() {
   tabelaRelacionados ||= (async () => {
@@ -176,6 +188,7 @@ async function transacaoImportarCatalogo(importar) {
 
 // 🔹 LISTAR VARIAÇÕES (autocomplete)
 async function getVariacoes() {
+  await garantirRelacionados();
   const [rows] = await connection.query(`
     SELECT 
       mv.id,
@@ -187,6 +200,11 @@ async function getVariacoes() {
       mv.valor_orcamento_atual,
       mv.imagem,
       mv.versao_foto,
+      EXISTS (
+        SELECT 1 FROM tb_materiais_relacionados rel
+        JOIN tb_materiais_variacoes relacionado ON relacionado.id = rel.id_relacionado
+        WHERE rel.id_variacao = mv.id
+      ) AS tem_relacionados,
 
       GROUP_CONCAT(
         CONCAT(a.nome, ': ', av.valor)
@@ -794,6 +812,7 @@ async function deleteMaterial(id) {
 module.exports = {
   getMateriais,
   getCatalogoTransferencia,
+  getAtributosVariacoesTransferencia,
   garantirRelacionados,
   validarRelacionados,
   getRelacionados,

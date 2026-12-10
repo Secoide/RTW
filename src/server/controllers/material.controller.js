@@ -115,7 +115,7 @@ async function getListasOS(req, res) {
 
 async function getListasEstoque(req, res) {
   try {
-    const dados = await MaterialService.listarListasEstoque();
+    const dados = await MaterialService.listarListasEstoque(req.user);
     res.json(dados);
   } catch (err) {
     console.error(err);
@@ -262,9 +262,28 @@ async function updateConferenciaMaterialOS(req, res) {
 
     res.json({ sucesso: true });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ erro: 'Erro ao salvar conferencia' });
+    responderErroConferencia(err, res);
   }
+}
+
+function responderErroConferencia(erro, res) {
+  if (erro.status) return res.status(erro.status).json({ erro: erro.message });
+  console.error('Erro na conferência de materiais:', erro);
+  res.status(500).json({ erro: 'Não foi possível atualizar a conferência.' });
+}
+
+async function solicitarConferenciaLista(req, res) {
+  try {
+    await MaterialService.solicitarConferenciaLista(req.params.id);
+    res.json({ sucesso: true });
+  } catch (erro) { responderErroConferencia(erro, res); }
+}
+
+async function concluirConferenciaLista(req, res) {
+  try {
+    await MaterialService.concluirConferenciaLista(req.params.id);
+    res.json({ sucesso: true });
+  } catch (erro) { responderErroConferencia(erro, res); }
 }
 
 async function updateVariacao(req, res) {
@@ -430,7 +449,7 @@ async function deleteMaterialOS(req, res) {
 async function deleteListaOS(req, res) {
   try {
     const ok = await MaterialService.deletarListaOS(req.params.id);
-    if (!ok) return res.status(400).json({ erro: 'Lista nao encontrada ou possui materiais vinculados' });
+    if (!ok) return res.status(404).json({ erro: 'Lista não encontrada.' });
 
     res.json({ sucesso: true });
   } catch (err) {
@@ -493,6 +512,25 @@ async function vincularImagemExistente(req, res) {
 // ================= EXPORT =================
 
 module.exports = {
+  async alterarSeparacaoLista(req, res) {
+    if (typeof req.body?.iniciar !== 'boolean' || req.body.confirmado !== true) return res.status(400).json({ erro: 'Confirme a ação de separação.' });
+    try {
+      res.json(await require('../models/material-separacao.model').alterarSeparacao(req.params.id, req.user.id, req.body.iniciar));
+    } catch (erro) {
+      console.error('Erro ao alterar separação:', erro.message);
+      res.status(erro.status || 500).json({ erro: erro.status ? erro.message : 'Não foi possível alterar a separação.' });
+    }
+  },
+  async getFluxoGeral(req, res) {
+    try {
+      const { listarFluxoGeral } = require('../models/material-fluxo-geral.model');
+      res.set('Cache-Control', 'no-store');
+      res.json({ listas: await listarFluxoGeral(), atualizado_em: new Date().toISOString() });
+    } catch (erro) {
+      console.error('Erro ao consultar fluxo geral de materiais:', erro.message);
+      res.status(500).json({ erro: 'Não foi possível carregar o fluxo geral de materiais.' });
+    }
+  },
   async excluirHistoricoListaOS(req, res) {
     if (Number(req.user.id) !== 999 && Number(req.user.role) !== 99) {
       return res.status(403).json({ erro: "Somente o administrador pode excluir registros do histórico." });
@@ -519,8 +557,7 @@ module.exports = {
   async exportarListaOS(req, res) {
     try {
       const lista = req.listaMaterial;
-      const itens = await MaterialService.listarMateriaisOS(lista.id_os, lista.id);
-      res.json({ formato: "connectpear-lista-materiais", versao: 1, exportadoEm: new Date().toISOString(), lista, itens });
+      res.json(await MaterialListaArquivo.exportarLista(lista));
     } catch (erro) {
       console.error("Erro ao exportar lista:", erro);
       res.status(500).json({ erro: "Não foi possível exportar a lista." });
@@ -565,6 +602,8 @@ module.exports = {
 
   updateMaterialOS,
   updateConferenciaMaterialOS,
+  solicitarConferenciaLista,
+  concluirConferenciaLista,
   updateVariacao,
   updateCatalogoVariacao,
   updateListaOS,

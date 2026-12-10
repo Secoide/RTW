@@ -165,10 +165,10 @@ function restaurarOSPrioridade() {
         const prioridade = localStorage.getItem("prioridade_OS_" + osID);
         if (prioridade === 'prioridade-alta') {
             $(this).addClass('prioridade-alta fixadaPorPrioridade');
-            $(this).find('.bt_prioridade').addClass('alta').attr('title', 'Prioridade: Alta');
+            $(this).find('.bt_prioridade').addClass('alta').not('[aria-disabled="true"]').attr('title', 'Prioridade: Alta');
         } else {
             $(this).removeClass('prioridade-alta fixadaPorPrioridade');
-            $(this).find('.bt_prioridade').removeClass('alta').attr('title', 'Sem prioridade');
+            $(this).find('.bt_prioridade').removeClass('alta').not('[aria-disabled="true"]').attr('title', 'Sem prioridade');
         }
     });
 }

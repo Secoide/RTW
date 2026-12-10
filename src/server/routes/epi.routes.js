@@ -1,17 +1,18 @@
 const express = require('express');
 const router = express.Router();
 const verificarAutenticacao = require('../middlewares/auth.middleware');
+const { exigirAcaoRH, exigirGestao } = require('../middlewares/nivel.middleware');
 const uploadEpiPDF = require('../middlewares/uploadExame.middleware');
 const epiController = require('../controllers/epi.controller');
 
 // -------------------------------------------------------------
 // 🔒 ROTAS INTERNAS (SOMENTE USUÁRIOS LOGADOS DA ConnectPear)
 // -------------------------------------------------------------
-router.post('/cadastrar', verificarAutenticacao, epiController.createEPI);
+router.post('/cadastrar', verificarAutenticacao, exigirGestao(), epiController.createEPI);
 router.get('/por-colaborador/:idFunc', verificarAutenticacao, epiController.getEPIsByColaborador);
-router.put('/editar/:id', verificarAutenticacao, epiController.updateEPI);
+router.put('/editar/:id', verificarAutenticacao, exigirGestao(), epiController.updateEPI);
 router.get('/colaborador_contem/:idfcepi', epiController.getEPIsByColaboradorContem);
-router.post('/upload', verificarAutenticacao, uploadEpiPDF.single('documento'), epiController.uploadEPI);
+router.post('/upload', verificarAutenticacao, exigirAcaoRH('anexarEPI'), uploadEpiPDF.single('documento'), epiController.uploadEPI);
 
 router.head('/download/:id', verificarAutenticacao, epiController.checkEPI);
 router.get('/download/:id', verificarAutenticacao, epiController.downloadEPI);
@@ -24,6 +25,7 @@ router.get("/ficha-completa/:idColab", verificarAutenticacao, epiController.gera
 router.post(
   "/gerar-token/:idfcepi",
   verificarAutenticacao,
+  exigirAcaoRH('anexarEPI'),
   epiController.gerarTokenAssinatura
 );
 
@@ -42,7 +44,7 @@ router.get('/assinatura/pdf/:idfcepi', epiController.gerarPDFComAssinatura);
 // -------------------------------------------------------------
 router.get('/', verificarAutenticacao, epiController.getEPIs);
 router.get('/:id', verificarAutenticacao, epiController.getEPI);
-router.delete('/excluir/:id', verificarAutenticacao, epiController.deleteEPI);
-router.delete('/excluir/colaborador/:id', verificarAutenticacao, epiController.deleteEPIByColaborador);
+router.delete('/excluir/:id', verificarAutenticacao, exigirGestao(), epiController.deleteEPI);
+router.delete('/excluir/colaborador/:id', verificarAutenticacao, exigirAcaoRH('excluirEPI'), epiController.deleteEPIByColaborador);
 
 module.exports = router;

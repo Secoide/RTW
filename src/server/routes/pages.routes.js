@@ -22,6 +22,15 @@ router.get('/assinar-epi', (req, res) => {
 });
 
 // 🔐 ROTAS PROTEGIDAS
+router.get('/fluxo-geral', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.session?.usuarioId) return res.redirect('/login?retorno=%2Ffluxo-geral');
+  if (req.path.endsWith('/')) return res.redirect('/fluxo-geral');
+  next();
+}, refreshSession, (req, res) => {
+  res.sendFile(path.resolve('public/client/pages/fluxo-geral-visualizacao.html'));
+});
+
 router.get('/home', protegerPagina, refreshSession, (req, res) => {
   res.sendFile(path.resolve('public/client/pages/home.html'));
 });

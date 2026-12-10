@@ -6,6 +6,7 @@ import {
 
 import { montarNomesParaEnviar, removerColaboradorDeOS }
   from "../../utils/dom/colaboradores-helpers.js";
+import { podeAcaoProgramacao } from "../../state/role.js";
 // 🔎 você pode criar esse helpers.js ou ajustar conforme sua estrutura
 
 
@@ -17,6 +18,7 @@ export function initColaboradoresDragDrop() {
 
   // dragstart
   $(document).on("dragstart.colabDragDrop", ".colaborador", function (e) {
+    if (!podeAcaoProgramacao('editar')) return false;
     const id = $(this).attr("data-id");
     if (!id) {
       console.warn("⚠️ Nenhum ID encontrado no colaborador arrastado:", this);
@@ -79,6 +81,7 @@ export function initColaboradoresDragDrop() {
 
   // dragenter em .p_colabs
   $(document).on("dragenter.colabDragDrop", ".p_colabs", function () {
+    if (!podeAcaoProgramacao('editar')) return;
     let count = dragCounters.get(this) || 0;
     dragCounters.set(this, count + 1);
     $(this).addClass("destino-validado");
@@ -99,6 +102,7 @@ export function initColaboradoresDragDrop() {
 
   // dragenter em .painel_OS (abrir colabs ao arrastar)
   $(document).on("dragenter.colabDragDrop", ".painel_OS", function (e) {
+    if (!podeAcaoProgramacao('editar')) return;
     const $pColabs = $(this).find(".p_colabs")[0];
     let payload;
 
@@ -145,6 +149,7 @@ export function initColaboradoresDragDrop() {
   // drop
   $(document).on("drop.colabDragDrop", ".p_colabs", async function (e) {
     e.preventDefault();
+    if (!podeAcaoProgramacao('editar')) return;
 
     const payload = JSON.parse(e.originalEvent.dataTransfer.getData("text/plain"));
     $(".p_colabs").removeClass("destino-highlight destino-validado");

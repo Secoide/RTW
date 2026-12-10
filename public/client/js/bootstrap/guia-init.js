@@ -1,4 +1,4 @@
-import { carregarPermissoesDinamicas } from "../state/role.js";
+import { carregarPermissoesDinamicas, podeAcaoCalibracoes } from "../state/role.js";
 
 const GUIA_RECURSOS_PUBLICOS = new Set(['menu.inicio', 'menu.versao', 'menu.guia']);
 
@@ -24,6 +24,8 @@ function recursoSaasDisponivel(chave, contexto) {
 }
 
 function recursoPermissaoDisponivel(chave, permissoes) {
+    if (chave === 'tool.calibracoes') return podeAcaoCalibracoes('visualizar');
+
     const dinamica = permissoes?.[chave];
     if (dinamica?.configurado) return Boolean(dinamica.visualizar);
 
@@ -35,10 +37,7 @@ function recursoPermissaoDisponivel(chave, permissoes) {
 }
 
 async function filtrarGuiasDisponiveis() {
-    const [permissoes] = await Promise.all([
-        carregarPermissoesDinamicas(),
-        Promise.resolve()
-    ]);
+    const permissoes = await carregarPermissoesDinamicas();
     const contexto = obterContextoSaas();
 
     document.querySelectorAll('.itemGuia[data-guia]').forEach(item => {
@@ -270,53 +269,30 @@ function obterGuiaInicial() {
 
 }
 
-function carregarGuia(
-    secao
-) {
-
-    const html = {
-
-        introducao: getIntroducao(),
-
-        programacao: getProgramacao(),
-
-        'ordem-servico': getOrdemServicoOS(),
-
-        ferias: getFerias(),
-
-        colaboradores: getColaboradores(),
-
-        rh: getRH(),
-
-        //cursos: getCursos(),
-
-        //integracoes: getIntegracoes(),
-
-        // maletas: getMaletas(),
-
-        conquistas: getConquistas(),
-
-        ia: getIA(),
-
-        ferramentas: getFerramentas(),
-
-        gestao: getGestao(),
-
-        materiais: getMateriais(),
-
-        spda: getSPDA(),
-
-        'chat-online': getChatOnline(),
-
-        faq: getFAQ()
-
+function carregarGuia(secao) {
+    const guias = {
+        introducao: getIntroducao,
+        programacao: getProgramacao,
+        'ordem-servico': getOrdemServicoOS,
+        ferias: getFerias,
+        colaboradores: getColaboradores,
+        'painel-colaborador': getPainelColaborador,
+        rh: getRH,
+        conquistas: getConquistas,
+        ia: getIA,
+        ferramentas: getFerramentas,
+        calibracoes: getCalibracoes,
+        permissoes: getPermissoes,
+        projetos: getProjetos,
+        gestao: getGestao,
+        materiais: getMateriais,
+        spda: getSPDA,
+        'chat-online': getChatOnline,
+        faq: getFAQ
     };
 
-    $('#conteudoGuia')
-        .html(
-            html[secao] || html.introducao
-        );
-
+    const render = Object.hasOwn(guias, secao) ? guias[secao] : getIntroducao;
+    $('#conteudoGuia').html(render());
 }
 
 
@@ -364,7 +340,7 @@ function getIntroducao() {
 
 <div class="guiaSubtitulo">
 
-    � Como utilizar este guia
+    📌 Como utilizar este guia
 
 </div>
 
@@ -412,15 +388,15 @@ function getMateriais() {
 
 <div class="guiaCard">
 <p>
-A &aacute;rea de materiais foi dividida em quatro rotinas principais:
-<b>Controle de Fluxo</b>, <b>Estoque</b>, <b>Materiais</b> e <b>Prot&oacute;tipo de Atributos</b>.
+Abra <b>Materiais</b> no menu para acessar as rotinas de listas, estoque e cat&aacute;logo.
 </p>
 
 <ul>
 <li><b>Controle de Fluxo:</b> acompanha listas de materiais por OS, est&aacute;gios, separa&ccedil;&atilde;o, compras, fornecedores, cota&ccedil;&otilde;es e custos.</li>
 <li><b>Estoque:</b> recebe listas liberadas para separa&ccedil;&atilde;o e tamb&eacute;m listas finalizadas que precisam de confer&ecirc;ncia.</li>
-<li><b>Materiais:</b> concentra o cadastro geral dos materiais, fotos, categorias, varia&ccedil;&otilde;es, valores de or&ccedil;amento e m&eacute;dia de fornecedores.</li>
-<li><b>Prot&oacute;tipo de Atributos:</b> permite simular rela&ccedil;&otilde;es entre material, atributos, bloqueios e combina&ccedil;&otilde;es antes de gravar regras definitivas.</li>
+<li><b>Acervo de Materiais:</b> cadastro geral, fotos, atributos, valores de or&ccedil;amento e m&eacute;dias das cota&ccedil;&otilde;es.</li>
+<li><b>Fluxo geral:</b> mapa de todas as OS com listas, agrupadas pelo setor que as atende.</li>
+<li><b>Prot&oacute;tipo Atributos:</b> quadro para simular atributos, combina&ccedil;&otilde;es e bloqueios.</li>
 </ul>
 </div>
 
@@ -436,9 +412,9 @@ Tudo que aparece na lista pertence &agrave; OS selecionada e &agrave; lista atua
 
 <div class="guiaCard">
 <ul>
-<li>Use o campo <b>Selecione uma OS</b> para carregar o fluxo e as listas de materiais daquela ordem de servi&ccedil;o.</li>
+<li>No seletor de OS, digite o n&uacute;mero ou a descri&ccedil;&atilde;o e escolha a OS para carregar suas listas.</li>
 <li>O bot&atilde;o <b>Atualizar</b> recarrega os dados da OS selecionada.</li>
-<li>O bot&atilde;o de <b>tabela</b> gera uma planilha da tabela atual.</li>
+<li>O bot&atilde;o de <b>tabela</b> gera um Excel com a identifica&ccedil;&atilde;o da OS e da lista, as colunas <b>Qtde</b> e <b>Und</b> antes de <b>Material</b> e os nomes dos atributos em <b>Especifica&ccedil;&otilde;es</b>.</li>
 <li>O bot&atilde;o de <b>PDF</b> abre um submenu com duas op&ccedil;&otilde;es: <b>Dados completo</b> e <b>Somente lista cliente</b>.</li>
 <li>O bot&atilde;o <b>Cotar</b> ativa a sele&ccedil;&atilde;o manual de materiais e gera um PDF espec&iacute;fico para fornecedor.</li>
 <li><b>Dados completo:</b> exporta OS, lista, resumo financeiro, foto, material, categoria, quantidade, observa&ccedil;&atilde;o, fornecedor, pre&ccedil;o, total e OC.</li>
@@ -462,8 +438,10 @@ O Controle de Fluxo organiza cada lista em est&aacute;gios, permitindo que cada 
 <li><b>Estoque:</b> separa&ccedil;&atilde;o dos materiais dispon&iacute;veis internamente.</li>
 <li><b>Compras:</b> cota&ccedil;&atilde;o, escolha de fornecedor, OC e registro de compra.</li>
 <li><b>Finalizado:</b> lista conclu&iacute;da, pronta para hist&oacute;rico, confer&ecirc;ncia e acompanhamento.</li>
-<li>Os cards mostram OS, descri&ccedil;&atilde;o, prioridade e barra de progresso.</li>
-<li>&Eacute; poss&iacute;vel avan&ccedil;ar, voltar est&aacute;gio com motivo, duplicar, editar, excluir e consultar hist&oacute;rico.</li>
+<li>Os cards mostram prioridade, respons&aacute;vel, prazo, dias no est&aacute;gio e barras de separa&ccedil;&atilde;o e compra.</li>
+<li>O criador pode editar, duplicar, transferir, exportar ou excluir a lista. A exclus&atilde;o tamb&eacute;m remove os itens e registros vinculados &agrave; lista.</li>
+<li>Quem tem acesso ao fluxo pode consultar o hist&oacute;rico. O criador e os usu&aacute;rios do setor da etapa podem mov&ecirc;-la, conforme as permiss&otilde;es.</li>
+<li>Ao receber uma notifica&ccedil;&atilde;o de lista em Compras ou no Almoxarifado, clique em <b>Verificar lista</b> no sininho para abri-la na tela correspondente.</li>
 </ul>
 </div>
 
@@ -473,7 +451,21 @@ O Controle de Fluxo organiza cada lista em est&aacute;gios, permitindo que cada 
 <li>Informe nome da lista, est&aacute;gio inicial, prioridade, respons&aacute;vel e prazo.</li>
 <li>Se n&atilde;o houver prazo definido, marque <b>Sem prazo definido</b>.</li>
 <li>Use descri&ccedil;&atilde;o e observa&ccedil;&atilde;o r&aacute;pida para orientar o pr&oacute;ximo setor.</li>
-<li>Listas com prazo mudam de apar&ecirc;ncia conforme urg&ecirc;ncia; listas sem prazo usam indica&ccedil;&atilde;o neutra.</li>
+<li>Use o bot&atilde;o <b>Exportar lista em JSON</b> no card e <b>Importar lista</b> na janela <b>Nova lista</b> para reaproveitar os dados em outra OS ou ambiente. Selecione primeiro a OS de destino.</li>
+</ul>
+</div>
+
+<div id="mat-fluxo-geral" class="guiaSubtitulo">
+🗺️ Fluxo geral
+</div>
+
+<div class="guiaCard">
+<ul>
+<li>Abra <b>Fluxo geral</b> no menu. O &iacute;cone de nova aba abre o mapa em <code>/fluxo-geral</code>. Entre com a sua conta se o sistema pedir login.</li>
+<li>Cada caixa representa uma lista. Clique nela para ver os detalhes ou no setor para inspecionar sua fila.</li>
+<li>Verde indica fluxo em dia, amarelo pede aten&ccedil;&atilde;o e vermelho indica situa&ccedil;&atilde;o cr&iacute;tica. Passe o mouse para conferir prazo e tempo no est&aacute;gio. Or&ccedil;amento fica neutro.</li>
+<li>As caixas abertas ao lado de Estoque indicam listas em separa&ccedil;&atilde;o. Confira o n&uacute;mero da OS e o nome da lista abaixo da caixa. A Baia agrupa as listas finalizadas.</li>
+<li>Use <b>Modo TV</b> para exibir o mapa em tela cheia.</li>
 </ul>
 </div>
 
@@ -510,11 +502,12 @@ Em <b>Compras</b> e <b>Finalizado</b>, aparecem fornecedor, pre&ccedil;os, total
 <h4>A&ccedil;&otilde;es da lista</h4>
 <ul>
 <li><b>Novo Material:</b> adiciona uma linha para inserir material na OS.</li>
-<li><b>Editar:</b> altera quantidade e observa&ccedil;&atilde;o do item j&aacute; lan&ccedil;ado.</li>
+<li><b>Editar:</b> altera quantidade e observa&ccedil;&atilde;o. Em itens gen&eacute;ricos ou espec&iacute;ficos da OS, tamb&eacute;m permite informar c&oacute;digo e fabricante.</li>
+<li><b>Sugest&otilde;es:</b> o &iacute;cone de v&iacute;nculo ao lado de <b>Editar</b> aparece quando h&aacute; materiais relacionados cadastrados. Revise as sugest&otilde;es e as quantidades e clique em <b>Anexar &agrave; lista</b>. Quando o v&iacute;nculo tem quantidade por unidade, ela &eacute; multiplicada pela quantidade do item principal.</li>
 <li><b>Separar item:</b> abre controles de diminuir, aumentar, total, salvar e cancelar.</li>
 <li><b>Apagar:</b> remove o material da lista.</li>
 <li><b>Cotar:</b> coloca a tabela em modo de sele&ccedil;&atilde;o para gerar PDF de cota&ccedil;&atilde;o apenas com os materiais escolhidos.</li>
-<li>Durante a separa&ccedil;&atilde;o, os bot&otilde;es de editar e apagar ficam ocultos para evitar conflito.</li>
+<li>No est&aacute;gio <b>Estoque</b>, editar e apagar itens depende de ser o respons&aacute;vel pela lista.</li>
 </ul>
 </div>
 
@@ -530,12 +523,13 @@ Na coluna <b>Fornecedor</b>, o bot&atilde;o de cota&ccedil;&atilde;o abre os for
 <ul>
 <li>Ao adicionar fornecedor, informe valor, prazo, or&ccedil;amento e observa&ccedil;&atilde;o.</li>
 <li>O <b>ICMS</b> fica travado, pois vem do cadastro do fornecedor na Gest&atilde;o.</li>
-<li>A <b>quantidade</b> j&aacute; vem preenchida com a quantidade total do material.</li>
+<li>Ao abrir uma nova cota&ccedil;&atilde;o, a <b>quantidade</b> vem preenchida com o saldo ap&oacute;s a separa&ccedil;&atilde;o. Por exemplo, se a lista pede 6 e 2 j&aacute; foram separados, a sugest&atilde;o &eacute; 4.</li>
 <li>O checkbox <b>OK</b> j&aacute; vem marcado, podendo ser desmarcado se a cota&ccedil;&atilde;o n&atilde;o atender.</li>
 <li>A coluna <b>Valor R$</b> mostra o valor unit&aacute;rio ajustado pelo ICMS.</li>
 <li>A coluna <b>Total R$</b> mostra o total da cota&ccedil;&atilde;o daquele fornecedor.</li>
 <li>&Eacute; poss&iacute;vel selecionar, deselecionar, editar ou excluir fornecedores da cota&ccedil;&atilde;o.</li>
 <li>O menor e maior valor s&atilde;o destacados dentro da tabela de fornecedores.</li>
+<li>Na lista, <b>Pre&ccedil;o</b> e <b>Total R$</b> mostram o valor selecionado com a indica&ccedil;&atilde;o de menor pre&ccedil;o. Quando h&aacute; cota&ccedil;&atilde;o mais barata, o menor valor aparece abaixo para compara&ccedil;&atilde;o. Sem fornecedor escolhido, aparece o menor valor cotado.</li>
 </ul>
 </div>
 
@@ -577,8 +571,7 @@ O bot&atilde;o de radar abre uma janela lateral para ajudar Compras a escolher o
 <li><b>Comprado:</b> quantidade j&aacute; comprada.</li>
 <li><b>Separado:</b> quantidade j&aacute; separada.</li>
 <li><b>Faltante:</b> quantidade ainda pendente.</li>
-<li><b>Barra inferior:</b> mostra percentuais de separado, comprado e faltante.</li>
-<li>O progresso dos cards considera materiais/itens adicionados, n&atilde;o somente soma de quantidades.</li>
+<li><b>Separa&ccedil;&atilde;o:</b> a barra de cada item mostra o atendimento por estoque e compra. A linha abaixo indica <b>Atendido</b> ou o percentual e a quantidade que falta.</li>
 </ul>
 </div>
 
@@ -588,10 +581,11 @@ O bot&atilde;o de radar abre uma janela lateral para ajudar Compras a escolher o
 
 <div class="guiaCard">
 <ul>
-<li>Use <b>Buscar material</b> para localizar por nome, c&oacute;digo, atributos, observa&ccedil;&atilde;o ou fabricante.</li>
+<li>Use <b>Buscar material</b> para localizar por nome, c&oacute;digo, atributos, categoria ou fabricante.</li>
 <li>Use o filtro de <b>Categoria</b> para visualizar apenas uma classe de material.</li>
-<li>Use filtros de status para ver <b>Todos</b>, <b>Faltante</b>, <b>Parcial</b>, <b>Separado</b> ou <b>Comprado</b>.</li>
-<li>O bot&atilde;o <b>Mostrar imagens</b> exibe ou oculta fotos dos materiais na tabela.</li>
+<li><b>Ocultar separados</b> vem marcado por padr&atilde;o e esconde apenas itens totalmente separados em estoque.</li>
+<li><b>Ocultar comprados</b> vem desmarcado por padr&atilde;o e esconde itens totalmente atendidos que tiveram alguma quantidade comprada.</li>
+<li>Os dois filtros e a op&ccedil;&atilde;o <b>Mostrar imagens</b> ficam salvos neste navegador.</li>
 <li>No autocomplete, digitar medidas como <b>100x50</b> ajuda a encontrar materiais por largura e altura.</li>
 </ul>
 </div>
@@ -602,13 +596,15 @@ O bot&atilde;o de radar abre uma janela lateral para ajudar Compras a escolher o
 
 <div class="guiaCard">
 <p>
-A tela Estoque mostra listas liberadas para separa&ccedil;&atilde;o e listas finalizadas que podem precisar de confer&ecirc;ncia.
+A tela Estoque organiza as listas nas filas <b>Para separar</b> e <b>Para conferir</b>.
 </p>
 <ul>
-<li><b>Listas pendentes:</b> cards compactos com OS, descri&ccedil;&atilde;o, prioridade e barra de progresso.</li>
+<li>Os cards mostram o nome da lista, OS, prioridade e andamento. A prioridade <b>Urgente</b> aparece em vermelho.</li>
 <li><b>Busca:</b> localiza por OS, cliente, descri&ccedil;&atilde;o, material, refer&ecirc;ncia ou fabricante.</li>
 <li><b>Lista completa:</b> ao selecionar um card, os materiais aparecem na tabela.</li>
-<li><b>Separar:</b> registra a quantidade separada usando menos, mais, total, salvar e cancelar.</li>
+<li>Escolha uma lista, clique em <b>Come&ccedil;ar separa&ccedil;&atilde;o</b> e confirme para abrir o primeiro item pendente.</li>
+<li>Em <b>Separar</b>, digite a quantidade ou use <b>+</b>, <b>&minus;</b> e <b>*</b> para aumentar, diminuir ou preencher o total. Pressione <b>Enter</b> para confirmar e ir ao pr&oacute;ximo item, inclusive quando a quantidade estiver em zero.</li>
+<li>No celular, os materiais aparecem em cart&otilde;es. Use <b>Filtros</b> para abrir busca, prioridade e ordena&ccedil;&atilde;o.</li>
 <li><b>Enviar para compras:</b> confirma a etapa do estoque e avan&ccedil;a para Compras.</li>
 <li><b>PDF do Estoque:</b> exporta categoria, foto, descri&ccedil;&atilde;o, refer&ecirc;ncia, fabricante, observa&ccedil;&atilde;o, quantidade, unidade e campos para preenchimento manual.</li>
 <li>Materiais comprados s&atilde;o abatidos da necessidade do Estoque; materiais apenas separados continuam vis&iacute;veis quando necess&aacute;rio.</li>
@@ -618,20 +614,20 @@ A tela Estoque mostra listas liberadas para separa&ccedil;&atilde;o e listas fin
 <div class="guiaCard">
 <h4>Modo confer&ecirc;ncia</h4>
 <ul>
-<li>Listas finalizadas podem aparecer para confer&ecirc;ncia no Estoque.</li>
-<li>O bot&atilde;o de confer&ecirc;ncia abre uma janela item por item, com foto maior, descri&ccedil;&atilde;o, quantidade e unidade.</li>
-<li>Use <b>OK</b>, <b>Faltando</b> ou <b>N&atilde;o encontrado</b> para registrar a confer&ecirc;ncia.</li>
-<li>A barra fixa mostra o avan&ccedil;o da confer&ecirc;ncia at&eacute; concluir todos os itens.</li>
+<li>No card da lista em <b>Finalizado</b>, clique em <b>Solicitar confer&ecirc;ncia</b>. A lista entra na fila <b>Para conferir</b>, no Estoque.</li>
+<li>Abra a confer&ecirc;ncia e marque cada item como <b>OK</b>, <b>Faltando</b> (informe quantas unidades faltam) ou <b>N&atilde;o encontrado</b>.</li>
+<li>Ap&oacute;s verificar todos os itens, use <b>Concluir confer&ecirc;ncia</b>. O card indica que houve confer&ecirc;ncia e a coluna <b>Confer&ecirc;ncia</b>, depois da OC, mostra o resultado por item.</li>
+<li>Para repetir a verifica&ccedil;&atilde;o de uma lista, use <b>Solicitar nova confer&ecirc;ncia</b>.</li>
 </ul>
 </div>
 
 <div id="mat-catalogo" class="guiaSubtitulo">
-🧰 Tela Materiais
+🧰 Acervo de Materiais
 </div>
 
 <div class="guiaCard">
 <p>
-A tela <b>Materiais</b> &eacute; o cadastro geral usado por Or&ccedil;amento e Compras como base de consulta e atualiza&ccedil;&atilde;o de pre&ccedil;os.
+O <b>Acervo de Materiais</b> &eacute; o cadastro geral usado por Or&ccedil;amento e Compras como base de consulta e atualiza&ccedil;&atilde;o de pre&ccedil;os.
 </p>
 <ul>
 <li>A tabela carrega at&eacute; 50 materiais por p&aacute;gina e possui pagina&ccedil;&atilde;o.</li>
@@ -641,6 +637,7 @@ A tela <b>Materiais</b> &eacute; o cadastro geral usado por Or&ccedil;amento e C
 <li>Na coluna <b>Valor atual</b>, &eacute; poss&iacute;vel usar a m&eacute;dia dos &uacute;ltimos or&ccedil;amentos e aplicar percentual de acr&eacute;scimo.</li>
 <li>O bot&atilde;o <b>Cadastrar Material</b> abre o cadastro para criar novo material.</li>
 <li>O bot&atilde;o de abrir no cadastro permite editar ou aproveitar dados de um material existente.</li>
+<li>No cabe&ccedil;alho do Acervo, <b>Exportar cat&aacute;logo</b> e <b>Importar cat&aacute;logo</b> levam o conjunto de materiais entre ambientes.</li>
 <li>&Eacute; poss&iacute;vel apagar material quando permitido pelo sistema.</li>
 </ul>
 </div>
@@ -651,11 +648,16 @@ A tela <b>Materiais</b> &eacute; o cadastro geral usado por Or&ccedil;amento e C
 
 <div class="guiaCard">
 <ul>
-<li>Informe nome, categoria, unidade, c&oacute;digo, fabricante e atributos t&eacute;cnicos.</li>
+<li>Em <b>Busca e identifica&ccedil;&atilde;o</b>, consulte os materiais existentes e preencha nome, categoria, unidade, c&oacute;digo e fabricante. As categorias cadastradas aparecem como sugest&otilde;es.</li>
+<li>Se faltar c&oacute;digo ou fabricante, marque <b>Uso gen&eacute;rico</b>. Complete os dados que faltarem ao editar o item na lista da OS.</li>
+<li>Em <b>Atributos e foto</b>, use as setas para escolher um atributo e <b>Enter</b> para adicion&aacute;-lo. Preencha o valor dos atributos escolhidos.</li>
+<li>Em <b>Materiais relacionados</b>, busque itens do cat&aacute;logo para sugerir em conjunto. Cada v&iacute;nculo guarda o ID do material e pode ter uma quantidade por unidade.</li>
 <li>O modo <b>Editar</b> aparece direto quando o cadastro &eacute; aberto pela tabela de materiais.</li>
 <li>A imagem s&oacute; &eacute; carregada depois que o material existe, pois depende do ID.</li>
 <li>&Eacute; poss&iacute;vel selecionar uma imagem j&aacute; cadastrada em outro material, usando busca e pagina&ccedil;&atilde;o de imagens.</li>
 <li>Varia&ccedil;&otilde;es existentes ficam vis&iacute;veis para consulta e ajudam a evitar duplicidade.</li>
+<li><b>Exportar material</b> gera o JSON do item aberto. <b>Importar material</b> preenche os campos para revisar antes de clicar em <b>Salvar</b>.</li>
+<li>Os arquivos de material e de cat&aacute;logo incluem a refer&ecirc;ncia da foto. Para carregar a foto em outro ambiente, o destino precisa ter acesso a esse caminho.</li>
 <li>O valor de or&ccedil;amento atual serve como base para custos previstos nas listas.</li>
 </ul>
 </div>
@@ -684,9 +686,9 @@ A tela de prot&oacute;tipo permite desenhar e testar combina&ccedil;&otilde;es d
 <ul>
 <li><b>Material principal:</b> ponto inicial usado para simular varia&ccedil;&otilde;es.</li>
 <li><b>Atributos:</b> blocos como cor, bitola, material construtivo e tipo podem ser conectados visualmente.</li>
-<li><b>Simulador:</b> testa escolhas e mostra quais combina&ccedil;&otilde;es permanecem v&aacute;lidas.</li>
+<li><b>Simulador:</b> teste as escolhas, confira as fotos dispon&iacute;veis e use <b>Copiar ficha completa</b> ao terminar. Marque <b>Mostrar bloqueados</b> para consultar as op&ccedil;&otilde;es incompat&iacute;veis.</li>
 <li><b>Regras:</b> bloqueios, rela&ccedil;&otilde;es espec&iacute;ficas e combina&ccedil;&otilde;es &uacute;nicas ajudam a evitar varia&ccedil;&otilde;es inv&aacute;lidas.</li>
-<li><b>JSON:</b> exporta a configura&ccedil;&atilde;o para confer&ecirc;ncia ou reaproveitamento t&eacute;cnico.</li>
+<li><b>JSON:</b> use <b>Exportar JSON</b> para guardar o fluxo e <b>Importar JSON</b> para reaproveit&aacute;-lo no prot&oacute;tipo.</li>
 </ul>
 </div>
 
@@ -851,7 +853,7 @@ O sistema possui ferramentas automáticas de:
 
 <li>Compressão</li>
 
-<li>Conversão para WebP</li>
+<li>Redimensionamento para 440 × 440 px e conversão para WebP</li>
 
 </ul>
 
@@ -878,7 +880,7 @@ O sistema possui ferramentas automáticas de:
 
 <li>Empresa contratante</li>
 
-<li>Setor</li>
+<li><b>Setor:</b> selecione o setor no cadastro de cada pessoa. É esse valor que aparece no RH, inclusive quando dois colaboradores têm o mesmo cargo.</li>
 
 <li>Cargo</li>
 
@@ -1358,6 +1360,20 @@ seja classificada automaticamente sem conferência.
 
 </div>
 
+<div id="colab-conquistas" class="guiaSubtitulo">🏅 Conquistas</div>
+<div class="guiaCard">
+<p>Abra a aba <b>Conquistas</b> do perfil para ver os reconhecimentos daquele colaborador. Quem tem autorização pode registrar conquistas manuais. Para consultar os tipos de medalha, critérios e bandeiras, abra <b>Medalhas e Conquistas</b> neste guia.</p>
+</div>
+
+<div id="colab-estatisticas" class="guiaSubtitulo">📊 Estatísticas</div>
+<div class="guiaCard">
+<p>A aba <b>Estatísticas</b> do perfil exibe o histórico de participações por cliente para quem tem acesso. Para analisar frequência e comparar colaboradores, use a tela <b>Colaborador</b> no menu principal.</p>
+</div>
+
+<div id="colab-seguranca" class="guiaSubtitulo">🔐 Segurança</div>
+<div class="guiaCard">
+<p>Para alterar a senha da sua conta, abra <b>Configurações</b> pelo menu do seu perfil e procure <b>Alterar senha</b>. Informe a senha atual e confirme a nova.</p>
+</div>
 
 
 
@@ -1365,6 +1381,25 @@ seja classificada automaticamente sem conferência.
 `;
 
 }
+function getPainelColaborador() {
+    return `
+<div id="painel-colaborador-topo" class="guiaTitulo">📊 Painel do Colaborador</div>
+<div class="guiaCard">
+<p>Abra <b>Colaborador</b> no menu e busque a pessoa por nome, cargo ou setor. Escolha o ano para analisar os dados da Programação de OS.</p>
+<ul>
+<li><b>Dias com OS:</b> dias com participação em ordens de serviço por mês.</li>
+<li><b>Mapa de atividade:</b> cada quadrado representa um dia. Use a legenda para distinguir os registros.</li>
+<li><b>Ritmo da semana:</b> distribuição dos dias com OS de segunda a domingo.</li>
+<li><b>Participações por cliente:</b> histórico de atuações agrupado por cliente.</li>
+</ul>
+</div>
+<div class="guiaCard">
+<h4>Comparar colaboradores</h4>
+<p>Use o ícone de comparação em <b>Dias com OS</b> e selecione até três pessoas além da pessoa em foco. A mesma comparação aparece em <b>Ritmo da semana</b>, com barras lado a lado. Para gerar um relatório, use <b>Imprimir / PDF</b>.</p>
+</div>
+`;
+}
+
 function getProgramacao() {
 
     return `
@@ -1407,6 +1442,18 @@ alocação de equipes e indicadores de produtividade.
 
 </div>
 
+
+<div id="prog-permissoes" class="guiaSubtitulo">🔑 Acesso à programação</div>
+
+<div class="guiaCard">
+<ul>
+<li><b>Visualizar:</b> permite consultar a agenda e os detalhes das OS.</li>
+<li><b>Adicionar / cadastrar:</b> permite cadastrar OS e adicionar anexos.</li>
+<li><b>Editar:</b> permite alterar a programação e exportar para PDF ou WhatsApp.</li>
+<li><b>Excluir:</b> permite ações de remoção, como retirar colaboradores da programação.</li>
+</ul>
+<p>A exportação inclui todas as OS programadas na data, inclusive as que estão recolhidas ou ainda não foram carregadas na tela.</p>
+</div>
 
 <div id="prog-topbar" class="guiaSubtitulo">
 
@@ -2887,6 +2934,7 @@ como nome, ID, cargo, setor e status. A busca avançada permite refinar por carg
 <li><b>Afastados:</b> mostra colaboradores em afastamento, saúde, maternidade ou paternidade.</li>
 <li><b>EPI:</b> mostra colaboradores com atenção ou avaliação necessária em EPI.</li>
 <li><b>Mostrar desligados:</b> exibe colaboradores desligados, mantendo o histórico disponível para consulta.</li>
+<li><b>Mostrar terceiros:</b> inclui colaboradores terceirizados na tabela geral.</li>
 
 </ul>
 
@@ -3283,6 +3331,10 @@ Através da tela RH é possível:
 <li>👀 Exibir desligados</li>
 
 </ul>
+
+<p>Com apenas <b>Visualizar</b>, a tela funciona em modo de consulta. As ações bloqueadas permanecem visíveis e mostram uma mensagem ao passar o mouse.</p>
+<p>A permissão <b>Editar</b> libera o setor, os dados profissionais e o registro de exames, cursos e integrações. Ao abrir o anexo de exame ou curso pelo perfil, o colaborador continua selecionado para o próximo documento.</p>
+<p>O ID do novo colaborador é gerado automaticamente no formato <b>AAMMSS</b>, com ano, mês e sequência reiniciada a cada mês. Por exemplo, depois de 261007 em outubro de 2026, o primeiro cadastro de novembro recebe 261101.</p>
 
 </div>
 
@@ -4758,9 +4810,22 @@ function getConquistas() {
     <li><b>Título:</b> evolui conforme o tempo de empresa.</li>
     <li><b>Posição:</b> aparece no canto superior direito como <b>1º</b>, <b>2º</b>, <b>3º</b> e assim por diante.</li>
     <li><b>Ícones inferiores:</b> representam as medalhas recebidas.</li>
+    <li><b>Tooltip:</b> passe o mouse sobre uma medalha para consultar seu nome e, no caso da CIPA, os anos de participação.</li>
   </ul>
 </div>
 <img src="/imagens/guias/guia_card_colab.png" alt="Entendendo o Card do Colaborador" class="guiaImagem" />
+
+<div id="med-faixa" class="guiaSubtitulo">🏳️ Bandeiras de reconhecimento</div>
+<div class="guiaCard">
+  <p>As bandeiras aparecem no alto do card do Hall. A validade da bandeira pode ser diferente da permanência da medalha no histórico.</p>
+  <ul>
+    <li><b>Verde — CIPA:</b> aparece quando existe uma conquista CIPA registrada para o ano atual. Registros de anos anteriores permanecem nas medalhas e no tooltip, sem manter a bandeira verde.</li>
+    <li><b>Vermelha — Brigadista:</b> identifica o colaborador reconhecido como integrante da Brigada de Emergência.</li>
+    <li><b>Azul — CIPA e Brigadista:</b> combina os dois reconhecimentos quando há registro CIPA no ano atual.</li>
+    <li><b>Branca com borda vermelha — Campanha SOS:</b> aparece a partir da data da conquista, por até seis meses, sem ultrapassar o fim do ano em que ela ocorreu. A medalha 🛟 permanece no histórico após esse prazo.</li>
+  </ul>
+  <p>Uma conquista SOS com data futura só exibe a bandeira quando essa data chegar. Se o colaborador já tiver outra bandeira, a SOS aparece ao lado dela.</p>
+</div>
 
 <div id="med-adicionar" class="guiaSubtitulo">➕ Conquistas manuais</div>
 <div class="guiaCard">
@@ -4769,9 +4834,10 @@ function getConquistas() {
     <li>Acesse o perfil do colaborador.</li>
     <li>Abra a aba <b>Conquistas</b>.</li>
     <li>Selecione a conquista.</li>
+    <li>Informe a data da conquista. Para CIPA, ela define o ano; para Destaque do Mês, define o mês e o ano premiados.</li>
     <li>Clique em <b>Adicionar</b>.</li>
   </ol>
-  <p>A data da concessão é registrada junto à conquista e pode ser removida posteriormente por um usuário autorizado.</p>
+  <p>Para remover uma medalha manual, clique com o botão direito sobre ela no perfil e escolha <b>Remover medalha</b>. Em CIPA e Destaque do Mês, somente o ano ou mês escolhido é removido; os outros registros são preservados.</p>
 </div>
 
 <div id="med-manuais" class="guiaSubtitulo">🏆 Catálogo de conquistas manuais</div>
@@ -4798,7 +4864,10 @@ function getConquistas() {
     <li>🔐 <b>Guardião da Qualidade:</b> contribuição contínua para a excelência dos serviços.</li>
     <li>🪙 <b>Compras Estratégicas:</b> reconhecimento manual para profissionais do setor de Compras.</li>
     <li>🖊️ <b>Documentador Técnico:</b> reconhecimento manual por registrar fotos, relatórios, medições e evidências completas nas plataformas solicitadas.</li>
-    <li>🏅 <b>Destaque do Mês:</b> reconhecimento mensal por desempenho ou contribuição.</li>
+    <li>🌿 <b>Consciência Ambiental:</b> participação em ações de reciclagem, descarte correto ou redução de desperdício.</li>
+    <li>🤲 <b>Ação Solidária:</b> participação em campanhas sociais, arrecadações ou voluntariado.</li>
+    <li>🛟 <b>Campanha SOS:</b> apoio a pessoas afetadas por desastres ambientais ou outras situações de emergência.</li>
+    <li>🏅 <b>Destaque do Mês:</b> reconhecimento mensal por desempenho ou contribuição. Permite uma medalha por mês e ano, exibindo todos os meses premiados no perfil, como <b>Outubro de 2026</b>. O mesmo mês e ano não é cadastrado novamente.</li>
     <li>🏆 <b>Destaque do Ano:</b> reconhecimento anual por contribuição de alto impacto.</li>
   </ul>
 </div>
@@ -4806,7 +4875,7 @@ function getConquistas() {
 <div id="med-seguranca" class="guiaSubtitulo">🦺 Função e segurança</div>
 <div class="guiaCard">
   <ul>
-    <li>♻️ <b>Membro da CIPA:</b> participação na Comissão Interna de Prevenção de Acidentes.</li>
+    <li>♻️ <b>Membro da CIPA:</b> participação na Comissão Interna de Prevenção de Acidentes. Permite um registro por ano. O perfil e o painel de Reconhecimento exibem somente o ano, e o tooltip da medalha reúne os anos de participação.</li>
     <li>⛑️ <b>Brigadista:</b> integrante da Brigada de Emergência.</li>
     <li>🛡️ <b>Guardião da Segurança:</b> gerada automaticamente quando o colaborador possui CIPA e Brigadista.</li>
   </ul>
@@ -4892,8 +4961,8 @@ administrativo e operacional, sem misturar essas rotinas com Programação, RH o
 
 <p>
 
-Atualmente a tela possui duas ferramentas principais: <b>Numeração de Documentos</b> e <b>Registros de Painel Elétrico</b>.
-Cada ferramenta fica em uma aba própria; ao clicar no submenu, somente a ferramenta escolhida é exibida.
+A tela reúne <b>Numeração Documentos</b>, <b>Registros Painel Elétrico</b> e <b>Calibrações</b>.
+Escolha a aba correspondente à sua tarefa.
 
 </p>
 
@@ -4910,7 +4979,7 @@ Cada ferramenta fica em uma aba própria; ao clicar no submenu, somente a ferram
 <ul>
 
 <li>As ferramentas são organizadas por abas internas.</li>
-<li>Ferramentas não contratadas podem aparecer bloqueadas, conforme o pacote da empresa.</li>
+<li>As abas disponíveis seguem o contrato da empresa e as permissões do usuário.</li>
 <li>Os dados de ferramentas podem ser usados por outras telas, como Complementos da OS.</li>
 <li>Algumas ferramentas salvam dados no banco e outras geram resultados rápidos para copiar e utilizar fora do sistema.</li>
 
@@ -4939,7 +5008,7 @@ e renomear documentos com o mesmo formato.
 <li><b>Contratada:</b> empresa responsável pela execução.</li>
 <li><b>Contratante:</b> cliente selecionado entre os cadastros existentes.</li>
 <li><b>Tipo de documento:</b> sigla selecionada na lista, como ART, LM, IO, RT, PE, DE e outras.</li>
-<li><b>Sequência:</b> número sequencial do documento; se ficar em branco, essa parte não entra no resultado.</li>
+<li><b>Sequência:</b> número de dois dígitos, preenchido com 00 por padrão no formulário.</li>
 <li><b>Área/Nome:</b> complemento livre para identificar área, setor ou nome do documento.</li>
 <li><b>Mês/Ano:</b> competência usada no padrão do arquivo.</li>
 <li><b>Revisão:</b> revisão do documento, como REV00.</li>
@@ -4953,8 +5022,8 @@ e renomear documentos com o mesmo formato.
 
 📋 <b>Resultado:</b><br>
 
-Após preencher os campos, o sistema gera o texto final para copiar e colar no nome do arquivo.
-A tabela abaixo do formulário permite copiar, editar ou apagar os registros adicionados.
+Use <b>Copiar resultado</b> para renomear o arquivo. A tabela abaixo guarda os nomes adicionados temporariamente nesta tela. A numeração é gerada no momento e não é registrada no banco de dados.
+<p>Exemplo com a sequência 00 <code>2950_RTW_JTI_CIG._LA_00_MAQUINA_LASER_11.2026_REV00</code></p>
 
 </div>
 
@@ -4977,7 +5046,7 @@ Esses registros também podem ser vinculados em uma OS pela aba Complementos.
 
 <li><b>Cliente:</b> selecionado a partir dos clientes cadastrados.</li>
 <li><b>Atuação do painel:</b> descreve onde ou para qual finalidade o painel será usado.</li>
-<li><b>Nº de série:</b> gerado automaticamente no padrão <b>AA.MM-NNN</b>, com sequência reiniciada a cada mês, como 26.09-001.</li>
+<li><b>Nº de série:</b> gerado automaticamente no padrão <b>MM.NNN/AA</b>, com sequência reiniciada a cada mês, como 09.001/26.</li>
 <li><b>Tensão:</b> selecionada em combo, com opções como 12V, 24V, 110V, 220V, 380V e combinações.</li>
 <li><b>Frequência:</b> selecionada entre 50Hz e 60Hz.</li>
 <li><b>Tamanho:</b> selecionado pela lista de dimensões, com opção de dimensão personalizada.</li>
@@ -5017,7 +5086,7 @@ indo de tons de alerta até tons de conclusão.
 
 <div id="ferramentas-imagens" class="guiaSubtitulo">
 
-🖼️ Imagens, Link Externo e QR Code
+🖼️ Imagens, diagramas e QR Code
 
 </div>
 
@@ -5030,6 +5099,7 @@ indo de tons de alerta até tons de conclusão.
 <li>As imagens podem ser visualizadas na própria tela, em uma galeria com navegação.</li>
 <li>O link externo pode ser aberto por botão rápido.</li>
 <li>Quando houver link, o sistema pode gerar QR Code para facilitar acesso externo.</li>
+<li>Em <b>Diagramas elétricos</b>, anexe um PDF de até 20 MB e use <b>Gerar QR / Link</b> para compartilhar o documento. Quem tiver o link pode abrir o PDF sem login.</li>
 
 </ul>
 
@@ -5058,6 +5128,88 @@ indo de tons de alerta até tons de conclusão.
 
 `;
 
+}
+
+function getCalibracoes() {
+    return `
+<div id="cal-guia-topo" class="guiaTitulo">🎛️ Calibrações</div>
+<div class="guiaCard">
+<p>Abra <b>Ferramentas → Calibrações</b> para consultar os equipamentos de medição, seus certificados e as datas de recalibração.</p>
+</div>
+
+<div id="cal-guia-equipamentos" class="guiaSubtitulo">🔎 Equipamentos</div>
+<div class="guiaCard">
+<ul>
+<li>Busque por nome, modelo, número de série ou código interno. Use <b>Vencidas</b> ou <b>Vencem em até 30 dias</b> para priorizar os envios.</li>
+<li>A barra em cada cartão avança até o vencimento e muda de verde para vermelho conforme a data se aproxima.</li>
+<li>Para cadastrar um medidor, clique em <b>+ Equipamento</b> e informe os dados que identificam a unidade.</li>
+</ul>
+</div>
+
+<div id="cal-guia-certificados" class="guiaSubtitulo">📄 Certificados</div>
+<div class="guiaCard">
+<ol>
+<li>Abra o equipamento para consultar o <b>Histórico de calibração</b> ou adicionar um certificado.</li>
+<li>Informe a data de calibração e confirme o vencimento. O formulário sugere um ano de validade e permite ajustar a data conforme o certificado.</li>
+<li>Anexe um PDF de até 20 MB ou informe o link do PDF já armazenado na nuvem. Clique em <b>Adicionar ao histórico</b>.</li>
+</ol>
+<p>Com permissão de edição, é possível compartilhar um certificado por link ou QR Code. Quem receber o link pode abrir aquele PDF sem login.</p>
+</div>
+
+<div id="cal-guia-calendario" class="guiaSubtitulo">📅 Calendário e envios</div>
+<div class="guiaCard">
+<p>Clique em <b>Expandir</b> para abrir o calendário. Use as setas para navegar por mês ou <b>Hoje</b> para voltar ao período atual.</p>
+<ul>
+<li><b>Azul:</b> intervalo entre a calibração e o vencimento. <b>Vermelho:</b> calibração vencida.</li>
+<li><b>Verde:</b> sugestão de envio individual. Para grupos de dois ou mais medidores com o mesmo nome, o cálculo busca espaçar o envio em cerca de metade da validade e manter um medidor válido na empresa.</li>
+<li><b>Amarelo:</b> alternativa de envio em lote para reunir medidores no mesmo frete.</li>
+</ul>
+<p>Passe o mouse nas barras para ver as datas e, nas sugestões, o retorno previsto, a margem até o vencimento e a reserva quando aplicável. Confirme o prazo com o laboratório e a disponibilidade da reserva antes do envio. Use <b>Imprimir / PDF</b> se tiver permissão de edição.</p>
+</div>
+`;
+}
+
+function getPermissoes() {
+    return `
+<div id="permissoes-topo" class="guiaTitulo">🔑 Permissões</div>
+<div class="guiaCard">
+<p>Na tela <b>Permissões</b>, selecione um usuário, cargo ou setor na lista à esquerda. Em seguida, escolha a tela que deseja consultar ou configurar.</p>
+</div>
+
+<div id="permissoes-visao" class="guiaSubtitulo">👀 Acesso atual</div>
+<div class="guiaCard">
+<p>Ao selecionar um usuário, <b>Acesso atual</b> mostra quais ações estão liberadas e de onde vieram as regras. Clique na seta do quadro para abrir a configuração do cargo ou setor que define a visualização.</p>
+</div>
+
+<div id="permissoes-acoes" class="guiaSubtitulo">☑️ Regras de acesso</div>
+<div class="guiaCard">
+<ul>
+<li><b>Visualizar:</b> a regra do setor tem prioridade. Se o setor estiver sem regra para aquela tela, vale a do cargo e, na ausência dela, a do próprio usuário. Um setor com <b>Visualizar</b> desmarcado bloqueia a tela para seus membros.</li>
+<li><b>Adicionar / cadastrar</b>, <b>Editar</b> e <b>Excluir:</b> selecione o próprio usuário para conceder cada ação. As ações dependem de a visualização estar liberada.</li>
+</ul>
+<p>Por exemplo, libere <b>Visualizar</b> em Programação de OS para o setor e marque <b>Editar</b> apenas para quem atualiza a agenda. Os demais integrantes consultam a programação.</p>
+<p>Quem recebe autorização para gerenciar permissões de RH pode ajustar regras individuais de colegas da mesma empresa, dentro das ações que tem direito de conceder.</p>
+</div>
+
+<div id="permissoes-ferramentas" class="guiaSubtitulo">🧰 Ferramentas por contrato</div>
+<div class="guiaCard">
+<p>No grupo <b>Ferramentas</b>, libere primeiro o acesso à tela principal. Altere as permissões de cada aba contratada quando precisar de uma regra própria. Sem uma regra específica, a aba usa a regra de <b>Ferramentas</b>.</p>
+</div>
+`;
+}
+
+function getProjetos() {
+    return `
+<div id="projetos-guia-topo" class="guiaTitulo">📈 Projetos</div>
+<div class="guiaCard">
+<p>Use <b>Projetos</b> para acompanhar orçamento, previsão de fatura e faturamento das OS. Selecione o mês e o responsável ou busque pelo número, descrição ou cliente da OS.</p>
+<ul>
+<li>Abra uma OS na tabela para comparar a expectativa de fatura com o valor faturado em cada parcela.</li>
+<li>Consulte <b>Metas dos responsáveis</b> para acompanhar o avanço individual no mês selecionado.</li>
+<li>Use <b>Metas gerais</b> para consultar as metas da empresa e, se tiver permissão, cadastrar ou editar <b>Meta</b>, <b>Super Meta</b> e <b>Mega Meta</b> por mês.</li>
+</ul>
+</div>
+`;
 }
 
 function getGestao() {
@@ -5609,9 +5761,7 @@ Ela permite consultar, editar status e acompanhar a evolução das ordens de ser
 
 <li><b>Empresa:</b> ao editar, influencia supervisor e cidade.</li>
 
-<li><b>Supervisor:</b> pode aparecer como select quando a empresa possui mais de um supervisor.</li>
-
-<li><b>Cidade:</b> pode aparecer como select quando a empresa possui mais de uma cidade.</li>
+<li><b>Supervisor e cidade:</b> as opções são carregadas ao selecionar a empresa. Se faltar alguma opção, confira os vínculos de cidade e supervisor no cadastro da empresa.</li>
 
 <li><b>Responsável:</b> usa a lista de responsáveis carregada em <code>/api/colaboradores/responsavel/cbx</code>.</li>
 
@@ -6580,8 +6730,7 @@ Ele fica integrado ao painel Online, no canto inferior direito da tela, com conv
 
 <p>
 
-As mensagens podem ficar salvas somente no navegador do usuário, conforme a preferência configurada.
-O histórico local pode ser desativado ou mantido por 5, 10, 15 ou 30 dias.
+O histórico fica no navegador em que as mensagens foram recebidas ou enviadas. O período padrão é de 10 dias.
 
 </p>
 
@@ -6601,6 +6750,8 @@ O histórico local pode ser desativado ou mantido por 5, 10, 15 ou 30 dias.
 <li>Clique no botão <b>ONLINE</b>, localizado no canto inferior direito.</li>
 
 <li>O painel mostra o <b>Chat</b> à esquerda e os usuários <b>Onlines</b> à direita.</li>
+
+<li>Quando cadastrado, o cargo aparece abaixo do nome do usuário na lista de pessoas online.</li>
 
 <li>Use <b>Grupo geral</b> para conversar com todos os usuários conectados.</li>
 
@@ -6771,8 +6922,7 @@ Esse botão abre rapidamente as informações do colaborador citado, sem necessi
 
 📌 <b>Importante:</b><br>
 
-O Chat Online não envia mensagens para WhatsApp e não salva histórico no banco de dados.
-O histórico é local, fica somente no navegador do usuário e respeita o prazo configurado nas preferências.
+O histórico acompanha o navegador em que você conversou. Ao entrar em outro dispositivo, você verá as mensagens guardadas naquele dispositivo.
 
 </div>
 
@@ -6787,18 +6937,14 @@ O histórico é local, fica somente no navegador do usuário e respeita o prazo 
 
 <p>
 
-As preferências do Chat Online ficam no menu de configurações do usuário e são salvas localmente no navegador.
+Para ajustar os avisos do Chat Online, abra as configurações do usuário.
 
 </p>
 
 <ul>
 
-<li><b>Histórico do chat:</b> permite escolher entre desativado, 5 dias, 10 dias, 15 dias ou 30 dias.</li>
-<li><b>Limpar histórico do chat agora:</b> apaga as mensagens salvas neste navegador.</li>
-<li><b>Silenciar chat global:</b> oculta avisos e contador de novas mensagens do Grupo geral.</li>
-<li>O silenciamento do Grupo geral não bloqueia avisos de conversa privada.</li>
-<li><b>Aba Notificações:</b> permite habilitar ou desabilitar avisos por categoria, como Programação, Chat online, Alertas importantes e Notificações gerais.</li>
-<li>As escolhas de notificações ficam salvas localmente para aquele usuário e dispositivo.</li>
+<li><b>Avisos de usuários online:</b> escolha se deseja receber avisos quando alguém entra no sistema.</li>
+<li>Na aba <b>Notificações</b>, habilite ou desabilite os avisos por categoria, como <b>Chat online</b> e <b>Programação</b>. As escolhas ficam salvas para o usuário neste navegador.</li>
 
 </ul>
 
@@ -6837,8 +6983,6 @@ Essa aprova&ccedil;&atilde;o fica salva para o destinat&aacute;rio e pode ser vi
 
 <li>Use o botão Info para confirmar dados do colaborador citado.</li>
 
-<li>Atualize a página somente quando não precisar mais do histórico temporário da conversa.</li>
-
 </ul>
 
 </div>
@@ -6864,7 +7008,7 @@ function getFAQ() {
 
 <p>
 
-Não. Atualmente os colaboradores podem ser desligados, mas não removidos permanentemente do sistema, preservando histórico, programações, documentos e rastreabilidade.
+Para encerrar o vínculo e preservar programações e documentos, use <b>Desligar</b>. A exclusão definitiva da conta fica em <b>Configurações</b>, no perfil do colaborador, para quem tem permissão.
 
 </p>
 
@@ -6884,11 +7028,11 @@ Sim. Basta editar o cadastro do colaborador e alterar sua situação para ativo.
 
 <div class="guiaCard">
 
-<h4>📸 Existe limite para fotos de perfil?</h4>
+<h4>📸 Qual é a resolução da foto de perfil?</h4>
 
 <p>
 
-Não há um limite rígido para o usuário. O sistema realiza otimização automática, redimensionamento e conversão para WebP.
+A foto é recortada e salva em WebP com 440 × 440 px.
 
 </p>
 
@@ -7066,18 +7210,6 @@ Atualmente o sistema funciona através do navegador, podendo ser utilizado em co
 
 <div class="guiaCard">
 
-<h4>📱 Existe aplicativo Android ou iPhone?</h4>
-
-<p>
-
-Ainda não. Esta funcionalidade encontra-se em estudo para versões futuras.
-
-</p>
-
-</div>
-
-<div class="guiaCard">
-
 <h4>🌐 Posso acessar fora da empresa?</h4>
 
 <p>
@@ -7136,16 +7268,14 @@ Atualmente não existe um módulo dedicado para gestão de veículos.
 
 </div>
 
-<div class="guiaCard" data-roles="99">
+<div class="guiaCard">
+<h4>🔑 Por que uma tela sumiu ou um botão ficou bloqueado?</h4>
+<p>O menu mostra as telas liberadas para o seu acesso. Administradores podem conferir a origem da regra em <b>Permissões → Acesso atual</b>. No RH, passe o mouse no botão bloqueado para ver o motivo. Nas abas de Ferramentas, confira também se o recurso está no contrato da empresa.</p>
+</div>
 
-<h4>🧰 Posso controlar ferramentas?</h4>
-
-<p>
-
-Sim. O cadastro de colaboradores permite vincular ferramentas e acompanhar sua utilização.
-
-</p>
-
+<div class="guiaCard">
+<h4>🔄 O que fazer quando aparecer o aviso de nova versão?</h4>
+<p>Conclua ou salve o que estiver preenchendo e clique em <b>Atualizar agora</b> no aviso no canto inferior esquerdo para recarregar o sistema.</p>
 </div>
 
 <div class="guiaCard">

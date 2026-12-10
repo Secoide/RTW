@@ -95,8 +95,7 @@ async function decidirFaltaNaoJustificada(req, res) {
     const resultado = await AprovacoesModel.decidirFaltaIndevida({
       idAprovacao: req.params.id,
       justificada: false,
-      aprovadorId: req.user.id,
-      aprovadorRole: req.user.role
+      aprovadorId: req.user.id
     });
 
     return res.json(resultado);
@@ -115,7 +114,6 @@ async function decidirFaltaJustificada(req, res) {
       idAprovacao: req.params.id,
       justificada: true,
       aprovadorId: req.user.id,
-      aprovadorRole: req.user.role,
       file: req.file
     });
 

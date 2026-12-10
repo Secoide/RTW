@@ -1,5 +1,7 @@
 const Model=require('../models/calibracoesAlertas.model');
 const Saas=require('./saas.service');
+const Permissoes = require('../models/permissoes.model');
+const { podeAcaoCalibracoes } = require('./calibracoes-permissoes.service');
 const cache=new Map(),pendentes=new Map();
 function hojeSP(agora=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(agora).map(p=>[p.type,p.value]));return p.year+'-'+p.month+'-'+p.day;}
 function validade(data){const [a,m,d]=data.split('-').map(Number),fim=new Date(Date.UTC(a+1,m,0)).getUTCDate();return String(a+1)+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(d,fim)).padStart(2,'0');}
@@ -13,6 +15,8 @@ function montarAlerta(e,escopo,hoje){
 function escopoPermitido(usuario){const s=usuario.saas;if(s?.bloqueado || (s?.modo_saas && !s.acesso_total && !s.recursos?.includes('tool.calibracoes')))return null;if(s?.modo_saas){const id=Number(s.empresa?.id_empresa_saas);return Number.isSafeInteger(id)&&id>0?id:null;}return 0;}
 async function sincronizarUsuario(usuario,agora=new Date()){
  const escopo=escopoPermitido(usuario);if(escopo===null)return null;
+ if (!podeAcaoCalibracoes(usuario, {}, 'visualizar')
+   && !podeAcaoCalibracoes(usuario, await Permissoes.listarMinhasPermissoes(usuario.id), 'visualizar')) return null;
  const hoje=hojeSP(agora),key=escopo+':'+usuario.id,c=cache.get(key);
  if(c && c.hoje===hoje && Date.now()-c.em<300000)return c.permitido?escopo:null;
  if(pendentes.has(key))return pendentes.get(key);

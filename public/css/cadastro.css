@@ -6,6 +6,11 @@
     display: none !important;
 }
 
+:is([data-rh-acao], [data-rh-bloqueado], [data-programacao-acao], [data-calibracoes-acao], [data-ferramentas-acao])[aria-disabled="true"]:not([data-rh-desabilitar], [data-programacao-campo], [data-ferramentas-campo]) {
+    opacity: .55;
+    cursor: not-allowed !important;
+}
+
 #form_atestar[hidden] {
     display: none !important;
 }
@@ -14,7 +19,7 @@
     display: none !important;
 }
 
-#camposProfissionais {
+#camposProfissionais, #camposAtestado {
     border: 0;
     margin: 0;
     padding: 0;
@@ -626,6 +631,16 @@ body.modal-open {
     justify-content: flex-start;
     transition: width 0.3s ease-in-out;
     border-radius: 20px;
+}
+
+@media (min-width: 851px) and (max-height: 800px) {
+    #form_cadColab .painel_principal { max-height: min(700px, calc(90dvh - 34px)); }
+    #form_cadColab .painel_dadosColab { min-height: 0; }
+    #form_cadColab .menu_Colab { box-sizing: border-box; height: 100%; }
+}
+
+@media (min-width: 851px) and (max-height: 520px) {
+    #form_cadColab .menu_Colab > a { padding-block: 6px; }
 }
 
 
@@ -1332,6 +1347,13 @@ body.modal-open {
 
 .div_botoesAcao input {
     min-width: 100px;
+}
+
+.perfil-excluir-conta {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    margin-top: 16px;
 }
 
 .perfil-profissional-header {

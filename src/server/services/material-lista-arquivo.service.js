@@ -7,12 +7,64 @@ const normalizar = valor => String(valor ?? "").trim().normalize("NFC").toLowerC
 
 function atributosDoItem(atributos) {
   if (!atributos) return [];
+  if (Array.isArray(atributos)) {
+    return atributos.map(par => {
+      if (!objeto(par) || typeof par.atributo !== 'string' || !par.atributo.trim() ||
+          (par.valor != null && typeof par.valor !== 'string')) {
+        throw invalido("Os atributos do item estão inválidos.");
+      }
+      return { atributo: par.atributo.trim(), valor: par.valor == null ? null : par.valor.trim() };
+    });
+  }
   if (typeof atributos !== "string") throw invalido("Os atributos do item estão inválidos.");
-  return atributos.split(" | ").map(par => {
+  if (!atributos.trim()) return [];
+  return atributos.split(/\s*\|\s*/).map(par => {
     const separador = par.indexOf(":");
-    if (separador < 1) throw invalido("Os atributos do item estão inválidos.");
+    if (separador < 1) return { atributo: null, valor: par.trim() };
     return { atributo: par.slice(0, separador).trim(), valor: par.slice(separador + 1).trim() };
   });
+}
+
+function atributosExportados(item) {
+  if (Object.prototype.hasOwnProperty.call(item, 'atributos_detalhados')) {
+    if (!Array.isArray(item.atributos_detalhados)) throw invalido('Os atributos detalhados do item estão inválidos.');
+    return atributosDoItem(item.atributos_detalhados);
+  }
+  return atributosDoItem(item.atributos);
+}
+
+function resolverAtributos(item, catalogo) {
+  const atributos = atributosExportados(item);
+  if (atributos.every(par => par.atributo)) return atributos;
+
+  const valores = lista => JSON.stringify([...new Set(lista.map(par => normalizar(par.valor)))].sort());
+  const codigo = item.codigo_catalogo === undefined ? item.codigo : item.codigo_catalogo;
+  const fabricante = item.fabricante_catalogo === undefined ? item.fabricante : item.fabricante_catalogo;
+  const candidatos = catalogo.filter(material => normalizar(material.nome) === normalizar(item.nome))
+    .flatMap(material => material.variacoes)
+    .filter(variacao => normalizar(variacao.codigo) === normalizar(codigo) &&
+      normalizar(variacao.fabricante) === normalizar(fabricante) &&
+      normalizar(variacao.unidade || 'un') === normalizar(item.unidade || 'un') &&
+      valores(variacao.atributos) === valores(atributos));
+  const assinaturas = new Set(candidatos.map(assinatura));
+  if (assinaturas.size === 1) return candidatos[0].atributos;
+  throw invalido(`O item "${item.nome}" foi exportado sem os nomes dos atributos e não pôde ser identificado com segurança no catálogo. Exporte a lista novamente no sistema atualizado e tente importar o novo JSON.`);
+}
+
+async function exportarLista(lista) {
+  const itens = await MaterialOS.getMateriaisByOS(lista.id_os, lista.id);
+  const ids = [...new Set(itens.map(item => Number(item.id_variacao)).filter(id => Number.isSafeInteger(id) && id > 0))];
+  const atributos = await Material.getAtributosVariacoesTransferencia(ids);
+  const porVariacao = new Map();
+  for (const par of atributos) {
+    const id = Number(par.id_variacao);
+    if (!porVariacao.has(id)) porVariacao.set(id, []);
+    porVariacao.get(id).push({ atributo: par.atributo, valor: par.valor });
+  }
+  return {
+    formato: 'connectpear-lista-materiais', versao: 1, exportadoEm: new Date().toISOString(), lista,
+    itens: itens.map(item => ({ ...item, atributos_detalhados: porVariacao.get(Number(item.id_variacao)) || [] }))
+  };
 }
 
 function assinatura(variacao) {
@@ -35,7 +87,7 @@ function validarArquivo(arquivo) {
     for (const campo of ["codigo", "fabricante", "codigo_catalogo", "fabricante_catalogo", "categoria", "unidade", "observacao", "material_livre_descricao"]) {
       if (item[campo] != null && typeof item[campo] !== "string") throw invalido("Campo inválido no material: " + campo);
     }
-    atributosDoItem(item.atributos);
+    atributosExportados(item);
     if (item.imagem) Material.normalizarImagemCatalogo(item.imagem);
   }
   return arquivo;
@@ -70,6 +122,7 @@ async function importarLista({ arquivo, lista } = {}, usuario) {
       const livre = Number(item.material_livre) === 1 || (!item.id_variacao && item.material_livre_descricao);
       let idVariacao = null;
       if (!livre) {
+        const atributos = resolverAtributos(item, existentes);
         const chave = normalizar(item.nome);
         if (!catalogo.has(chave)) {
           const criado = await Material.createMaterial({ nome: item.nome.trim(), categoria: item.categoria }, db);
@@ -79,7 +132,7 @@ async function importarLista({ arquivo, lista } = {}, usuario) {
         const variacao = {
           codigo: item.codigo_catalogo === undefined ? item.codigo : item.codigo_catalogo,
           fabricante: item.fabricante_catalogo === undefined ? item.fabricante : item.fabricante_catalogo,
-          unidade: item.unidade || "un", atributos: atributosDoItem(item.atributos), imagem: item.imagem
+          unidade: item.unidade || "un", atributos, imagem: item.imagem
         };
         const chaveVariacao = assinatura(variacao);
         if (!material.variacoes.has(chaveVariacao)) {
@@ -99,4 +152,4 @@ async function importarLista({ arquivo, lista } = {}, usuario) {
   });
 }
 
-module.exports = { importarLista };
+module.exports = { importarLista, exportarLista };

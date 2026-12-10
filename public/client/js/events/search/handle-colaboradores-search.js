@@ -5,6 +5,8 @@ import { alocarColaboradores } from "../../services/sockets/colaboradores-socket
 // Estado interno
 let OS_FOCUS = null;
 let indiceSelecionado2 = -1;
+import { podeAcaoProgramacao } from "../../state/role.js";
+
 const FILTROS_ATALHO_COLAB = {
     "#": "lider",
     "$": "terceiro"
@@ -30,6 +32,7 @@ export function initColaboradoresSearch(socket) {
 
     // Dentro de initColaboradoresSearch(socket)
     $(document).on("input.colabSearch", ".buscarColab input", function () {
+        if (!podeAcaoProgramacao('editar')) return;
         const input = $(this);
         const termoBruto = input.val();
         const buscaLimpa = termoBruto.trim();
@@ -130,6 +133,7 @@ export function initColaboradoresSearch(socket) {
 
     // Clique em sugestão
     $(document).on("click.colabSearch", ".itemSugestao", async function () {
+        if (!podeAcaoProgramacao('editar')) return;
         const id = $(this).data("id");
         const nome = $(this).data("nome");
 
@@ -205,6 +209,7 @@ export function initColaboradoresSearch(socket) {
 
 // Navegação com teclado
 $(document).on("keydown.colabSearch", ".buscarColab input", function (e) {
+    if (!podeAcaoProgramacao('editar')) return;
     const $input = $(this);
     let $sugestoes = $input.closest(".buscarColab").find(".sugestoes:visible");
     if (!$sugestoes.length) $sugestoes = $(".sugestoes:visible").last();

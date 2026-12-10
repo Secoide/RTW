@@ -11,7 +11,7 @@ import {
 } from "../forms/populate-combobox.js";
 import { carregarConquistasColaborador, initaddConquistas} from "./handle-conquistas.js"
 import { carregarResumoAnualColaborador } from "../../utils/dom/preencher-resumo-anual-colab.js";
-import { podeVerResumoAnual } from "../../state/role.js";
+import { carregarPermissoesDinamicas, podeAcaoRH, podeVerResumoAnual } from "../../state/role.js";
 
 function erroDeSessaoExpirada(error) {
     return error?.status === 401 || /401|sessao|session|nao autorizado|nÃ£o autorizado/i.test(error?.message || "");
@@ -47,8 +47,9 @@ export function initAbrirInfoColabClick() {
     });
     $(document)
         .off("click.abrirInfoColab", ".bt_form_cad_colab")
-        .on("click.abrirInfoColab", ".bt_form_cad_colab", function () {
-        open_form_cad_colaborador();
+    .on("click.abrirInfoColab", ".bt_form_cad_colab", async function () {
+        await carregarPermissoesDinamicas();
+        if (podeAcaoRH('cadastrarColaborador')) open_form_cad_colaborador();
     });
     $(document)
         .off("input.abrirInfoColab", ".input_cpf")
@@ -74,9 +75,6 @@ export function initAbrirInfoColabClick() {
         .on("change.abrirInfoColab", "#selectSetor", async function () {
         const $wrap = $('#formColaboradorProfissional');
         const idSetor = $(this).val();
-        if (!idSetor) {
-            return;
-        }
         await preencherCbxCargo(idSetor, $wrap);
     });
 
@@ -131,7 +129,8 @@ export async function get_carregarPerfilUsuario(funcId, opcoes = {}) {
         if (!opcoes.destino) document.getElementById("colaborador-perfil")?.replaceChildren();
         await carregarFormulario(opcoes.destino);
         if (!destinoValido()) return null;
-        initColabForm(dados.id);
+        await initColabForm(dados.id, dados.contaGerenciavel);
+        if (!destinoValido()) return null;
 
         // ðŸ”¹ 3 - Preencher combobox setor
         const $wrap = $('#formColaboradorProfissional');
@@ -145,7 +144,7 @@ export async function get_carregarPerfilUsuario(funcId, opcoes = {}) {
 
 
         $('#btn_upload').removeClass('hidden-inicial');
-        $('#bt_cadColaborador').addClass('hidden-inicial');
+        $('#bt_cadColaborador').addClass('hidden-inicial').prop('disabled', true);
         $('#bt_editColab').removeClass('hidden-inicial');;
         $('.bt_menu[data-target=".painel_atestar"]').show();
 
@@ -185,11 +184,12 @@ export async function get_carregarPerfilUsuario(funcId, opcoes = {}) {
         // ðŸ”¹ 9 - Profissional
         $('#empresacontrato').val(dados.empresaContrato);
         $('#idColaboradorPro').val(dados.id);
-        $('#selectSetor').val(dados.setor);
+        const $selectSetor = $wrap.find('#selectSetor');
+        $selectSetor.val(dados.setor ?? '');
 
-        await preencherCbxCargo(dados.setor, $wrap)
+        await preencherCbxCargo($selectSetor.val(), $wrap, dados.cargo);
         if (!destinoValido()) return null;
-        $('#selectCargo').val(dados.cargo);
+        if (dados.podeMudarVinculo === false) $wrap.find('#selectSetor, #selectCargo').prop('disabled', true);
 
         initMaleta();
         preencherTabelaAtestar(dados.id);
@@ -297,8 +297,8 @@ function preencherCNH(cnh) {
 
 
 export function open_form_cad_colaborador() {
-    $('#form_cadColab').empty().load('../html/forms/cadastrocolaborador.html', function () {
-        initColabForm();
+    $('#form_cadColab').empty().load('../html/forms/cadastrocolaborador.html', async function () {
+        await initColabForm();
         $('.painel_perfil, .painel_profissional, .painel_vestimentas, .painel_exames, .painel_cursos, .painel_integra, .painel_atestar,.painel_conquistas, .painel_nivel, .painel_estatistica, .painel_ferramentas, .painel_senha').hide();
 
         $('.painel_perfil').show();
@@ -308,7 +308,7 @@ export function open_form_cad_colaborador() {
 
         $('#btn_upload').addClass('hidden-inicial');
         $('#bt_editColab').addClass('hidden-inicial');
-        $('#bt_cadColaborador').removeClass('hidden-inicial');
+        $('#bt_cadColaborador').removeClass('hidden-inicial').prop('disabled', false);
     });
 }
 

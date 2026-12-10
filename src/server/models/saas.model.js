@@ -8,6 +8,7 @@ const RECURSOS_PADRAO = [
   { chave: "menu.projetos", nome: "Projetos", tipo: "menu", rota: "/client/pages/projetos.html", ordem: 40 },
   { chave: "menu.spda", nome: "SPDA", tipo: "menu", rota: "/client/pages/spda.html", ordem: 45 },
   { chave: "menu.materiais", nome: "Controle de fluxo", tipo: "menu", rota: "/client/pages/lista_material.html", ordem: 50 },
+  { chave: "menu.fluxo_geral_materiais", nome: "Fluxo geral de materiais", tipo: "menu", rota: "/client/pages/fluxo-geral-material.html", ordem: 51 },
   { chave: "menu.catalogo_materiais", nome: "Materiais", tipo: "menu", rota: "/client/pages/materiais.html", ordem: 52 },
   { chave: "menu.prototipo_atributos", nome: "Protótipo Atributos", tipo: "menu", rota: "/client/pages/prototipo-atributos-material.html", ordem: 54 },
   { chave: "menu.estoque", nome: "Estoque", tipo: "menu", rota: "/client/pages/estoque.html", ordem: 55 },

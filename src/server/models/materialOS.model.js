@@ -6,6 +6,7 @@ let observacaoColumnReadyPromise = null;
 let observacaoColumnAvailable = null;
 let conferenciaColumnsReadyPromise = null;
 let conferenciaColumnsAvailable = null;
+let colunasConferenciaLista;
 let materialLivreColumnsReadyPromise = null;
 let materialLivreColumnsAvailable = null;
 let referenciasListaProntas;
@@ -133,6 +134,21 @@ async function garantirColunasConferencia() {
   return conferenciaColumnsReadyPromise;
 }
 
+function garantirConferenciaLista() {
+  if (!colunasConferenciaLista) colunasConferenciaLista = (async () => {
+    for (const nome of ['conferencia_solicitada_em', 'conferencia_concluida_em']) {
+      const [colunas] = await connection.query('SHOW COLUMNS FROM tb_materiais_listas LIKE ?', [nome]);
+      if (colunas.length) continue;
+      try {
+        await connection.query(`ALTER TABLE tb_materiais_listas ADD COLUMN ${nome} DATETIME NULL`);
+      } catch (erro) {
+        if (erro.code !== 'ER_DUP_FIELDNAME') throw erro;
+      }
+    }
+  })().catch(erro => { colunasConferenciaLista = null; throw erro; });
+  return colunasConferenciaLista;
+}
+
 async function garantirColunasMaterialLivre() {
   if (materialLivreColumnsAvailable === true) return true;
   if (materialLivreColumnsAvailable === false) return false;
@@ -222,6 +238,11 @@ async function getMateriaisByOS(idOS, idLista = null) {
         ORDER BY a.nome ASC
         SEPARATOR ' | '
       ) AS atributos,
+      GROUP_CONCAT(
+        DISTINCT CONCAT(a.nome, ': ', av.valor)
+        ORDER BY a.nome ASC
+        SEPARATOR ' | '
+      ) AS atributos_descritivos,
       MAX(mo.quantidade) AS quantidade,
       ${temObservacao ? "MAX(mo.observacao)" : "NULL"} AS observacao,
       MAX(mo.quantidade_separada) AS quantidade_separada,
@@ -345,6 +366,7 @@ async function getCustoTotalOS(idOS) {
 }
 
 async function getListasByOS(idOS) {
+  await garantirConferenciaLista();
   const [rows] = await connection.query(`
     SELECT
       l.id,
@@ -362,6 +384,8 @@ async function getListasByOS(idOS) {
       l.criado_por,
       l.criado_em,
       l.atualizado_em,
+      l.conferencia_solicitada_em,
+      l.conferencia_concluida_em,
       COALESCE(l.status_atualizado_em, l.atualizado_em, l.criado_em) AS status_atualizado_em,
       DATEDIFF(CURRENT_DATE, DATE(COALESCE(l.status_atualizado_em, l.atualizado_em, l.criado_em))) AS dias_no_estagio,
       COUNT(mo.id) AS itens,
@@ -462,7 +486,8 @@ async function getListasEstoque() {
 }
 
 async function getListasConferencia() {
-  const temConferencia = await garantirColunasConferencia();
+  await garantirConferenciaLista();
+  if (!await garantirColunasConferencia()) throw new Error('Estrutura de conferência indisponível.');
 
   const [rows] = await connection.query(`
     SELECT
@@ -486,9 +511,9 @@ async function getListasConferencia() {
       o.descricao AS os_descricao,
       e.nome AS cliente,
       COUNT(mo.id) AS itens,
-      ${temConferencia ? "COALESCE(SUM(CASE WHEN mo.conferencia_status IS NOT NULL THEN 1 ELSE 0 END), 0)" : "0"} AS itens_conferidos,
-      ${temConferencia ? "COALESCE(SUM(CASE WHEN mo.conferencia_status = 'faltando' THEN 1 ELSE 0 END), 0)" : "0"} AS itens_faltando,
-      ${temConferencia ? "COALESCE(SUM(CASE WHEN mo.conferencia_status = 'nao_encontrado' THEN 1 ELSE 0 END), 0)" : "0"} AS itens_nao_encontrados,
+      SUM(CASE WHEN mo.conferencia_status IS NOT NULL THEN 1 ELSE 0 END) AS itens_conferidos,
+      SUM(CASE WHEN mo.conferencia_status = 'faltando' THEN 1 ELSE 0 END) AS itens_faltando,
+      SUM(CASE WHEN mo.conferencia_status = 'nao_encontrado' THEN 1 ELSE 0 END) AS itens_nao_encontrados,
       COALESCE(SUM(mo.quantidade), 0) AS quantidade,
       COALESCE(SUM(mo.quantidade_separada), 0) AS separada,
       COALESCE(SUM(mo.quantidade_comprada), 0) AS comprada
@@ -503,9 +528,11 @@ async function getListasConferencia() {
       ON e.id_empresas = o.id_empresa
     WHERE l.status = 'finalizado'
       AND l.ativo = 1
+      AND l.conferencia_solicitada_em IS NOT NULL
+      AND l.conferencia_concluida_em IS NULL
     GROUP BY l.id
     HAVING COUNT(mo.id) > 0
-    ORDER BY COALESCE(l.status_atualizado_em, l.atualizado_em, l.criado_em) ASC, l.id ASC
+    ORDER BY l.conferencia_solicitada_em ASC, l.id ASC
   `);
 
   return rows;
@@ -711,12 +738,19 @@ async function createMaterialOS(data, db = connection) {
     parametros.push(data.observacao || null);
   }
 
+  const valores = valoresSql.join(", ");
+  const origem = data.id_lista
+    ? `SELECT ${valores} FROM tb_materiais_listas WHERE id = ? AND ativo = 1 LOCK IN SHARE MODE`
+    : `VALUES (${valores})`;
+  if (data.id_lista) parametros.push(data.id_lista);
+
   const [result] = await db.query(`
     INSERT INTO tb_materiais_os
       (${colunas.join(", ")})
-    VALUES (${valoresSql.join(", ")})
+    ${origem}
   `, parametros);
 
+  if (!result.affectedRows) throw new Error("Lista de materiais não encontrada.");
   return { insertId: result.insertId };
 }
 
@@ -796,12 +830,16 @@ async function createLista(data, db = connection) {
 
 async function updateLista(id, data) {
   const semPrazo = normalizarBoolean(data.sem_prazo);
+  const mudaStatus = data.status != null;
+  if (mudaStatus) await garantirConferenciaLista();
 
   const [result] = await connection.query(`
     UPDATE tb_materiais_listas
     SET
       titulo = COALESCE(?, titulo),
       descricao = ?,
+      ${mudaStatus ? `conferencia_solicitada_em = IF(status = ?, conferencia_solicitada_em, NULL),
+      conferencia_concluida_em = IF(status = ?, conferencia_concluida_em, NULL),` : ''}
       status = COALESCE(?, status),
       origem_setor = COALESCE(?, origem_setor),
       observacao_rapida = ?,
@@ -815,6 +853,7 @@ async function updateLista(id, data) {
   `, [
     data.titulo ?? null,
     data.descricao ?? null,
+    ...(mudaStatus ? [data.status, data.status] : []),
     data.status ?? null,
     data.origem_setor ?? null,
     data.observacao_rapida ?? null,
@@ -829,6 +868,8 @@ async function updateLista(id, data) {
 }
 
 async function avancarLista(id, status, meta = {}) {
+  const reiniciarConferencia = status === 'finalizado' || meta.status_origem === 'finalizado';
+  if (reiniciarConferencia) await garantirConferenciaLista();
   const Notificacoes = require("./notificacoes.model");
   const setorNotificado = { estoque: "Almoxarifado", compras: "Compras" }[status];
   if (setorNotificado) await Notificacoes.garantirTabelas();
@@ -851,6 +892,7 @@ async function avancarLista(id, status, meta = {}) {
     await db.query(`
       UPDATE tb_materiais_listas
       SET status = ?, status_atualizado_em = CURRENT_TIMESTAMP, atualizado_em = CURRENT_TIMESTAMP
+      ${reiniciarConferencia ? ', conferencia_solicitada_em = NULL, conferencia_concluida_em = NULL' : ''}
       WHERE id = ? AND ativo = 1
     `, [status, id]);
     await registrarHistoricoLista({
@@ -912,7 +954,7 @@ async function duplicarLista(id, usuarioId = null, idOSDestino = null) {
       (id_os, id_lista, id_variacao${referenciasLista}${colunasMaterialLivre}, quantidade${colunasExtras}, quantidade_separada, quantidade_comprada, id_fornecedor, status)
     SELECT
       ?,
-      ?,
+      lista_destino.id,
       id_variacao${referenciasLista},
       ${valoresMaterialLivre ? valoresMaterialLivre.replace(/^, /, "") + "," : ""}
       quantidade${valoresExtras},
@@ -921,7 +963,9 @@ async function duplicarLista(id, usuarioId = null, idOSDestino = null) {
       NULL,
       'pendente'
     FROM tb_materiais_os
-    WHERE id_lista = ?
+    JOIN tb_materiais_listas lista_destino ON lista_destino.id = ? AND lista_destino.ativo = 1
+    WHERE tb_materiais_os.id_lista = ?
+    LOCK IN SHARE MODE
   `, [destino, nova.insertId, id]);
 
   await registrarHistoricoLista({
@@ -949,13 +993,17 @@ async function transferirLista(id, idOSDestino, usuarioId = null) {
   try {
     await conn.beginTransaction();
 
-    await conn.query(`
+    const [atualizacao] = await conn.query(`
       UPDATE tb_materiais_listas
       SET id_os = ?,
           atualizado_em = CURRENT_TIMESTAMP
       WHERE id = ?
         AND ativo = 1
     `, [destino, id]);
+    if (!atualizacao.affectedRows) {
+      await conn.rollback();
+      return null;
+    }
 
     await conn.query(`
       UPDATE tb_materiais_os
@@ -1066,27 +1114,82 @@ async function updateMaterialOS(id, data, db = connection) {
   return result.affectedRows > 0;
 }
 
-async function updateConferenciaMaterialOS(id, data) {
-  const temConferencia = await garantirColunasConferencia();
-  if (!temConferencia) return false;
+const resultadosConferencia = new Set(['ok', 'faltando', 'nao_encontrado']);
 
-  const statusPermitidos = ["ok", "faltando", "nao_encontrado"];
-  const status = statusPermitidos.includes(data.status) ? data.status : null;
-  if (!status) return false;
+function erroConferencia(mensagem, status = 409) {
+  return Object.assign(new Error(mensagem), { status });
+}
 
-  const faltando = status === "faltando"
-    ? Math.max(0, Number(data.faltando || 0))
-    : null;
+async function comListaConferencia(id, executa) {
+  await garantirConferenciaLista();
+  if (!await garantirColunasConferencia()) throw erroConferencia('A conferência está indisponível.', 503);
+  const db = await connection.getConnection();
+  try {
+    await db.beginTransaction();
+    const [[lista]] = await db.query(`
+      SELECT status, conferencia_solicitada_em, conferencia_concluida_em
+      FROM tb_materiais_listas WHERE id = ? AND ativo = 1 FOR UPDATE
+    `, [id]);
+    if (!lista) throw erroConferencia('Lista não encontrada.', 404);
+    if (lista.status !== 'finalizado') throw erroConferencia('A lista precisa estar no estágio Finalizado.');
+    await executa(db, lista);
+    await db.commit();
+    return true;
+  } catch (erro) {
+    await db.rollback();
+    throw erro;
+  } finally {
+    db.release();
+  }
+}
 
-  const [result] = await connection.query(`
-    UPDATE tb_materiais_os
-    SET conferencia_status = ?,
-        conferencia_faltando = ?,
-        conferencia_em = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `, [status, faltando, id]);
+async function solicitarConferenciaLista(id) {
+  return comListaConferencia(id, async (db, lista) => {
+    if (lista.conferencia_solicitada_em && !lista.conferencia_concluida_em) return;
+    const [itens] = await db.query('SELECT id FROM tb_materiais_os WHERE id_lista = ? FOR UPDATE', [id]);
+    if (!itens.length) throw erroConferencia('Adicione materiais à lista antes de solicitar a conferência.', 400);
+    await db.query(`
+      UPDATE tb_materiais_os SET conferencia_status = NULL, conferencia_faltando = NULL, conferencia_em = NULL
+      WHERE id_lista = ?
+    `, [id]);
+    await db.query(`
+      UPDATE tb_materiais_listas SET conferencia_solicitada_em = CURRENT_TIMESTAMP, conferencia_concluida_em = NULL
+      WHERE id = ?
+    `, [id]);
+  });
+}
 
-  return result.affectedRows > 0;
+async function concluirConferenciaLista(id) {
+  return comListaConferencia(id, async (db, lista) => {
+    if (!lista.conferencia_solicitada_em) throw erroConferencia('Solicite a conferência antes de concluir.');
+    if (lista.conferencia_concluida_em) return;
+    const [itens] = await db.query('SELECT conferencia_status FROM tb_materiais_os WHERE id_lista = ? FOR UPDATE', [id]);
+    if (!itens.length || itens.some(item => !resultadosConferencia.has(item.conferencia_status))) {
+      throw erroConferencia('Registre o resultado de todos os materiais antes de concluir a conferência.');
+    }
+    await db.query('UPDATE tb_materiais_listas SET conferencia_concluida_em = CURRENT_TIMESTAMP WHERE id = ?', [id]);
+  });
+}
+
+async function updateConferenciaMaterialOS(id, data = {}) {
+  const { status } = data;
+  if (!resultadosConferencia.has(status)) throw erroConferencia('Status de conferência inválido.', 400);
+  const faltando = status === 'faltando' ? Number(data.faltando) : null;
+  if (status === 'faltando' && (!Number.isFinite(faltando) || faltando <= 0 || faltando > 99999999.99)) {
+    throw erroConferencia('Informe uma quantidade faltante válida.', 400);
+  }
+  const [[item]] = await connection.query('SELECT id_lista FROM tb_materiais_os WHERE id = ?', [id]);
+  if (!item?.id_lista) throw erroConferencia('Material não encontrado para conferência.', 404);
+  return comListaConferencia(item.id_lista, async (db, lista) => {
+    if (!lista.conferencia_solicitada_em || lista.conferencia_concluida_em) {
+      throw erroConferencia('A lista não tem uma conferência em andamento.');
+    }
+    const [result] = await db.query(`
+      UPDATE tb_materiais_os SET conferencia_status = ?, conferencia_faltando = ?, conferencia_em = CURRENT_TIMESTAMP
+      WHERE id = ? AND id_lista = ?
+    `, [status, faltando, id, item.id_lista]);
+    if (!result.affectedRows) throw erroConferencia('Material não encontrado para conferência.', 404);
+  });
 }
 
 async function limparFornecedorMaterialOS(id, itemAtual = {}) {
@@ -1119,23 +1222,47 @@ async function deleteMaterialOS(id) {
 }
 
 async function deleteLista(id) {
-  const [materiais] = await connection.query(`
-    SELECT COUNT(*) AS total
-    FROM tb_materiais_os
-    WHERE id_lista = ?
-  `, [id]);
+  const Notificacoes = require('./notificacoes.model');
+  const Separacao = require('./material-separacao.model');
+  await Promise.all([Notificacoes.garantirTabelas(), Separacao.garantirTabela()]);
 
-  if (Number(materiais[0]?.total || 0) > 0) return false;
+  const db = await connection.getConnection();
+  try {
+    await db.beginTransaction();
+    const [[lista]] = await db.query(`
+      SELECT id FROM tb_materiais_listas WHERE id = ? AND ativo = 1 FOR UPDATE
+    `, [id]);
+    if (!lista) {
+      await db.commit();
+      return null;
+    }
 
-  const [result] = await connection.query(`
-    UPDATE tb_materiais_listas
-    SET ativo = 0,
-        atualizado_em = CURRENT_TIMESTAMP
-    WHERE id = ?
-      AND ativo = 1
-  `, [id]);
+    await db.query('SELECT id FROM tb_materiais_os WHERE id_lista = ? FOR UPDATE', [lista.id]);
+    const [variacoes] = await db.query(`
+      SELECT DISTINCT m.id_variacao
+      FROM tb_materiais_os m
+      JOIN tb_materiais_os_fornecedores f ON f.id_material_os = m.id
+      WHERE m.id_lista = ? AND m.id_variacao IS NOT NULL
+    `, [lista.id]);
+    await db.query(`
+      DELETE f FROM tb_materiais_os_fornecedores f
+      JOIN tb_materiais_os m ON m.id = f.id_material_os
+      WHERE m.id_lista = ?
+    `, [lista.id]);
+    await db.query('DELETE FROM tb_materiais_os WHERE id_lista = ?', [lista.id]);
+    await db.query('DELETE FROM tb_materiais_separacao WHERE id_lista = ?', [lista.id]);
+    await db.query('DELETE FROM tb_materiais_listas_historico WHERE id_lista = ?', [lista.id]);
+    await Notificacoes.excluirPorReferencia(`lista-material:${lista.id}`, db);
+    await db.query('DELETE FROM tb_materiais_listas WHERE id = ?', [lista.id]);
 
-  return result.affectedRows > 0;
+    await db.commit();
+    return { variacoes: variacoes.map(item => item.id_variacao) };
+  } catch (erro) {
+    await db.rollback();
+    throw erro;
+  } finally {
+    db.release();
+  }
 }
 
 async function garantirListaPadrao(idOS) {
@@ -1173,14 +1300,17 @@ async function registrarHistoricoLista({ id_lista, acao, status_origem = null, s
   await db.query(`
     INSERT INTO tb_materiais_listas_historico
       (id_lista, acao, status_origem, status_destino, usuario_id, motivo)
-    VALUES (?, ?, ?, ?, ?, ?)
+    SELECT id, ?, ?, ?, ?, ?
+    FROM tb_materiais_listas
+    WHERE id = ? AND ativo = 1
+    LOCK IN SHARE MODE
   `, [
-    id_lista,
     acao,
     status_origem,
     status_destino,
     usuario_id,
-    motivo
+    motivo,
+    id_lista
   ]);
 }
 
@@ -1212,6 +1342,8 @@ module.exports = {
 
   updateMaterialOS,
   updateConferenciaMaterialOS,
+  solicitarConferenciaLista,
+  concluirConferenciaLista,
   limparFornecedorMaterialOS,
   updateLista,
   avancarLista,

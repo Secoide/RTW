@@ -1,8 +1,11 @@
 
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
 import { carregarAvisos } from "../../bootstrap/home-init.js";
+import { carregarPermissoesDinamicas, podeAcaoRH } from "../../state/role.js";
 
 async function open_form_AgendarExame(idColab, idExame) {
+    await carregarPermissoesDinamicas();
+    if (!podeAcaoRH('editarExame')) return;
     const $wrap = $('#form_agendarExame');
 
     try {

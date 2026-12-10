@@ -1,0 +1,7 @@
+html, body { margin: 0; min-height: 100%; background: #191919; color: #ededed; font-family: Arial, sans-serif; }
+#fluxoVisualizacao .mf-loading { margin: 24px; font-size: 14px; }
+#fluxoVisualizacao #fluxoGeralMaterial { height: 100dvh; }
+#fluxoVisualizacao #fluxoGeralMaterial .mf-header { padding-right: 0; }
+#fluxoVisualizacao #fluxoGeralMaterial .mf-limits { display: none; }
+#fluxoVisualizacao .mf-status-pagina { padding: 24px; font-size: 14px; line-height: 1.5; }
+#fluxoVisualizacao .mf-status-pagina button { padding: 6px 12px; color: #75a8ee; background: transparent; border: 1px solid #75a8ee; border-radius: 3px; cursor: pointer; }

@@ -1,10 +1,14 @@
+import { calcularQuantidadeFaltante } from "../material.utils.js";
+
 const ESTAGIOS = [
-  { chave: "orcamento", titulo: "Orçamento" },
-  { chave: "engenharia", titulo: "Engenharia" },
-  { chave: "estoque", titulo: "Estoque" },
-  { chave: "compras", titulo: "Compras" },
-  { chave: "finalizado", titulo: "Finalizado" }
+  { chave: "orcamento", titulo: "Orçamento", icone: "calculator", acao: "Enviar para Engenharia" },
+  { chave: "engenharia", titulo: "Engenharia", icone: "compass-drafting", acao: "Enviar para Estoque" },
+  { chave: "estoque", titulo: "Estoque", icone: "warehouse", acao: "Enviar para Compras" },
+  { chave: "compras", titulo: "Compras", icone: "cart-shopping", acao: "Finalizar" },
+  { chave: "finalizado", titulo: "Finalizado", icone: "circle-check" }
 ];
+
+const formatoQuantidadeKanban = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
 
 export function renderAtalhosSetorMaterial(resumo) {
   const $wrap = $("#materialAtalhosSetor");
@@ -126,22 +130,29 @@ export function renderKanbanMateriais(listas, idOS) {
 
   const listaNormalizada = (listas || []).map(normalizarLista);
 
-  const colunas = ESTAGIOS.map(estagio => {
+  const colunas = ESTAGIOS.map((estagio, indice) => {
     const listasEstagio = listaNormalizada.filter(lista => lista.status === estagio.chave);
     const cards = listasEstagio.length
-      ? listasEstagio.map(lista => renderCardLista(lista, idOS)).join("")
-      : `<div class="material-kanban-placeholder">Aguardando lista</div>`;
+      ? listasEstagio.map(lista => renderCardLista(lista, idOS, estagio)).join("")
+      : `<div class="material-kanban-placeholder">
+          <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+          <span>Nenhuma lista nesta etapa</span>
+        </div>`;
 
     return `
-      <div class="material-kanban-coluna" data-estagio="${estagio.chave}">
+      <section class="material-kanban-coluna" data-estagio="${estagio.chave}" aria-labelledby="materialEtapa-${estagio.chave}">
         <div class="material-kanban-coluna-head">
-          <span>${estagio.titulo}</span>
-          <b>${listasEstagio.length}</b>
+          <i class="material-kanban-etapa-icone fa-solid fa-${estagio.icone}" aria-hidden="true"></i>
+          <div class="material-kanban-etapa-nome">
+            <small>Etapa ${indice + 1}</small>
+            <h3 id="materialEtapa-${estagio.chave}">${estagio.titulo}</h3>
+          </div>
+          <b aria-label="${listasEstagio.length} ${listasEstagio.length === 1 ? "lista" : "listas"}">${listasEstagio.length}</b>
         </div>
         <div class="material-kanban-coluna-body">
           ${cards}
         </div>
-      </div>
+      </section>
     `;
   }).join("");
 
@@ -183,103 +194,122 @@ export function getTituloEstagio(status) {
   return ESTAGIOS.find(estagio => estagio.chave === status)?.titulo || "Orcamento";
 }
 
-function renderCardLista(lista, idOS) {
-  const progresso = Math.max(lista.percentualCompra, lista.percentualSeparacao);
-  const progressoLabel = lista.percentualCompra >= lista.percentualSeparacao ? "Comprando" : "Separando";
-  const podeAvancar = lista.status !== "finalizado";
+function renderCardLista(lista, idOS, estagio) {
   const podeVoltar = lista.status !== "orcamento";
   const podeAlterar = lista.pode_mudar_estagio === true;
   const bloqueioCriador = lista.pode_gerenciar === true ? "" : "disabled";
   const prazoClass = getPrazoClass(lista);
   const prazoLabel = lista.sem_prazo ? "Sem prazo" : formatarDataCurta(lista.prazo);
+  const diasNaEtapa = `${lista.dias_no_estagio} ${lista.dias_no_estagio === 1 ? "dia" : "dias"} na etapa`;
+  const responsavel = escapeHtml(lista.responsavel_nome || "Sem responsável");
+  const conferencia = lista.conferencia_concluida_em ? 'Conferido'
+    : lista.conferencia_solicitada_em ? 'Aguardando conferência' : 'Não conferido';
+  const iconeConferencia = lista.conferencia_concluida_em ? 'clipboard-check'
+    : lista.conferencia_solicitada_em ? 'hourglass-half' : 'clipboard';
+  const podeSolicitarConferencia = lista.status === 'finalizado' && lista.pode_gerenciar === true && lista.itens > 0 &&
+    (!lista.conferencia_solicitada_em || lista.conferencia_concluida_em);
+  const tituloSolicitacao = lista.conferencia_concluida_em ? 'Solicitar nova conferência' : 'Solicitar conferência';
 
   return `
     <article class="material-lista-card ${prazoClass}" data-os="${escapeHtml(idOS)}" data-lista="${lista.id}" data-estagio="${lista.status}">
-      <button class="material-lista-open" title="Abrir lista completa">
-        <div class="material-lista-card-layout">
-          <div class="material-lista-card-top">
-            <div class="material-lista-card-nome">
-              <strong>${escapeHtml(lista.titulo)}</strong>
-              ${lista.descricao ? `<small>${escapeHtml(lista.descricao)}</small>` : ""}
-            </div>
-          </div>
+      <button type="button" class="material-lista-open" title="Abrir lista completa">
+        <span class="material-lista-card-layout">
+          <span class="material-lista-card-top">
+            <span class="material-lista-card-tags">
+              <span class="prioridade-${escapeHtml(lista.prioridade)}">
+                <i class="fa-solid fa-${lista.prioridade === 'urgente' ? 'flag' : 'minus'}" aria-hidden="true"></i>
+                ${escapeHtml(formatarPrioridade(lista.prioridade))}
+              </span>
+              ${lista.status === 'finalizado' ? `
+                <span class="material-lista-conferencia-status${lista.conferencia_concluida_em ? ' is-conferido' : ''}">
+                  <i class="fa-solid fa-${iconeConferencia}" aria-hidden="true"></i> ${conferencia}
+                </span>` : ''}
+            </span>
+            <small class="material-lista-card-id">#${lista.id}</small>
+          </span>
+
+          <span class="material-lista-card-nome">
+            <strong>${escapeHtml(lista.titulo)}</strong>
+            ${lista.descricao ? `<small>${escapeHtml(lista.descricao)}</small>` : ""}
+          </span>
 
           ${lista.observacao_rapida ? `
-            <div class="material-lista-card-nota">
-              <i class="fa-solid fa-note-sticky"></i>
+            <span class="material-lista-card-nota">
+              <i class="fa-solid fa-note-sticky" aria-hidden="true"></i>
               <span>${escapeHtml(lista.observacao_rapida)}</span>
-            </div>
+            </span>
           ` : ""}
 
-          <div class="material-lista-card-tags">
-            <span class="prioridade-${escapeHtml(lista.prioridade)}">
-              ${escapeHtml(formatarPrioridade(lista.prioridade))}
-            </span>
-            <span>
-              ${escapeHtml(lista.responsavel_nome || "Sem responsável")}
-            </span>
-            <span>
-              ${escapeHtml(prazoLabel)}
-            </span>
-          </div>
+          <span class="material-lista-card-contagem">
+            <span><b>${formatoQuantidadeKanban.format(lista.itens)}</b>Itens</span>
+            <span><b>${formatoQuantidadeKanban.format(lista.quantidade)}</b>Qtd.</span>
+            <span><b>${formatoQuantidadeKanban.format(lista.separada)}</b>Separado</span>
+            <span><b>${formatoQuantidadeKanban.format(lista.comprada)}</b>Comprado</span>
+            <span${lista.faltante > 0 ? ' class="material-lista-faltante"' : ''}><b>${formatoQuantidadeKanban.format(lista.faltante)}</b>Faltante</span>
+          </span>
 
-          <div class="material-lista-card-contagem">
-            <span><b>${lista.itens}</b> itens</span>
-            <span><b>${lista.quantidade}</b> qtd.</span>
-            <span><b>${lista.comprada}</b> comprado</span>
-            <span><b>${lista.separada}</b> separado</span>
-            <span><b>${lista.faltante}</b> faltante</span>
-          </div>
+          <span class="material-lista-card-progressos">
+            ${renderProgressoLista("Separação", lista.percentualSeparacao, "separacao")}
+            ${renderProgressoLista("Compra", lista.percentualCompra, "compra")}
+          </span>
 
-          <div class="material-lista-card-progresso-head">
-            <span>${progressoLabel}</span>
-            <small>${lista.dias_no_estagio} dia(s) no estágio</small>
-            <b>${progresso.toFixed(0)}%</b>
-          </div>
-
-          <div class="material-lista-card-progresso">
-            <span style="width:${progresso.toFixed(0)}%"></span>
-          </div>
-        </div>
+          <span class="material-lista-card-meta">
+            <span class="material-lista-card-responsavel" title="${responsavel}">
+              <i class="fa-solid fa-user" aria-hidden="true"></i><span>${responsavel}</span>
+            </span>
+            <span><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>${escapeHtml(prazoLabel)}</span>
+            <span class="material-lista-card-dias"><i class="fa-solid fa-clock" aria-hidden="true"></i>${diasNaEtapa}</span>
+          </span>
+        </span>
       </button>
 
+      <div class="material-lista-card-etapa-acoes">
+        ${podeVoltar ? `
+          <button type="button" class="material-lista-voltar" data-id="${lista.id}" title="Voltar para a etapa anterior" aria-label="Voltar para a etapa anterior" ${podeAlterar ? "" : "disabled"}>
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          </button>
+        ` : ""}
+        ${estagio.acao ? `
+          <button type="button" class="material-lista-avancar" data-id="${lista.id}" ${podeAlterar ? "" : "disabled"}>
+            ${estagio.acao} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          </button>
+        ` : ""}
+        ${podeSolicitarConferencia ? `
+          <button type="button" class="material-lista-conferir" data-id="${lista.id}">
+            <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> ${tituloSolicitacao}
+          </button>` : ''}
+      </div>
+
       <div class="material-lista-card-actions">
-        <button class="material-lista-mover-os" data-id="${lista.id}" ${bloqueioCriador} title="Copiar ou transferir para outra OS">
-          <i class="fa-solid fa-arrow-right-arrow-left"></i>
+        <button type="button" class="material-lista-historico" data-id="${lista.id}" title="Ver histórico" aria-label="Ver histórico">
+          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="material-lista-editar" data-id="${lista.id}" ${bloqueioCriador} title="Editar lista" aria-label="Editar lista">
+          <i class="fa-solid fa-pen" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="material-lista-duplicar" data-id="${lista.id}" ${bloqueioCriador} title="Duplicar lista" aria-label="Duplicar lista">
+          <i class="fa-solid fa-copy" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="material-lista-mover-os" data-id="${lista.id}" ${bloqueioCriador} title="Copiar ou transferir para outra OS" aria-label="Copiar ou transferir para outra OS">
+          <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
         </button>
         <button type="button" class="material-lista-exportar-json" data-id="${lista.id}" ${bloqueioCriador} title="Exportar lista em JSON" aria-label="Exportar lista em JSON">
           <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
         </button>
-        ${podeVoltar ? `
-          <button class="material-lista-voltar" data-id="${lista.id}" title="Voltar para o estagio anterior" ${podeAlterar ? "" : "disabled"}>
-            <i class="fa-solid fa-backward-step"></i>
-          </button>
-        ` : ""}
-        ${podeAvancar ? `
-          <button class="material-lista-avancar" data-id="${lista.id}" title="Confirmar e enviar para o proximo estagio" ${podeAlterar ? "" : "disabled"}>
-            <i class="fa-solid fa-forward-step"></i>
-          </button>
-        ` : ""}
-        <button class="material-lista-historico" data-id="${lista.id}" title="Ver historico">
-          <i class="fa-solid fa-clock-rotate-left"></i>
-        </button>
-        ${lista.status === "finalizado" ? `
-          <button class="material-lista-conferir" data-id="${lista.id}" ${bloqueioCriador} title="Conferir materiais no estoque">
-            <i class="fa-solid fa-clipboard-check"></i>
-          </button>
-        ` : ""}
-        <button class="material-lista-duplicar" data-id="${lista.id}" ${bloqueioCriador} title="Duplicar lista">
-          <i class="fa-solid fa-copy"></i>
-        </button>
-        <button class="material-lista-editar" data-id="${lista.id}" ${bloqueioCriador} title="Editar lista">
-          <i class="fa-solid fa-pen"></i>
-        </button>
-        <button class="material-lista-excluir" data-id="${lista.id}" ${bloqueioCriador} title="Excluir lista">
-          <i class="fa-solid fa-trash"></i>
+        <button type="button" class="material-lista-excluir" data-id="${lista.id}" ${bloqueioCriador} title="Excluir lista" aria-label="Excluir lista">
+          <i class="fa-solid fa-trash" aria-hidden="true"></i>
         </button>
       </div>
     </article>
   `;
+}
+
+function renderProgressoLista(rotulo, percentual, tipo) {
+  const progresso = Math.round(Math.min(100, Math.max(0, percentual)));
+  return `<span class="material-lista-card-progresso-item is-${tipo}">
+    <span class="material-lista-card-progresso-head"><span>${rotulo}</span><b>${progresso}%</b></span>
+    <span class="material-lista-card-progresso" aria-hidden="true"><span style="width:${progresso}%"></span></span>
+  </span>`;
 }
 
 function normalizarLista(lista) {
@@ -289,7 +319,7 @@ function normalizarLista(lista) {
   const itens = Number(lista.itens || 0);
   const itensComprados = Number(lista.itens_comprados || 0);
   const itensSeparados = Number(lista.itens_separados || 0);
-  const faltante = Math.max(0, quantidade - comprada - separada);
+  const faltante = calcularQuantidadeFaltante(quantidade, comprada + separada);
 
   return {
     ...lista,

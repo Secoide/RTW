@@ -1,7 +1,7 @@
 import { imprimirColaborador, imprimirRanking } from './colaborador-impressao.js';
 import { canSee, getUserRole, podeVerResumoAnual } from '../state/role.js';
 import { calcularResumoAnual } from '../utils/dom/preencher-resumo-anual-colab.js';
-import { atividadeOS, graficoLinha, graficoMapa, graficoClientes, graficoSemana, graficoDesempenho } from './colaborador-graficos.js';
+import { atividadeOS, graficoMapa, graficoClientes, graficoDesempenho } from './colaborador-graficos.js';
 import { configurarComparacao } from './colaborador-comparacao.js';
 import { iniciarTourColaborador } from './colaborador-tour.js';
 
@@ -140,9 +140,9 @@ export async function initColaborador(){
       for(const grafico of [linha,mapa,semana])grafico.area.hidden=!verResumo;
       if(verResumo)carregar('/api/colaboradores/resumo-anual/'+d.id,[resumo,linha.conteudo,mapa.conteudo,semana.conteudo],dados=>{
         if(!resumo.hidden)anual(dados,d,resumo);
-        const atividade=atividadeOS(dados,d.data_experiencia);graficoLinha(linha.conteudo,atividade);graficoMapa(mapa.conteudo,atividade);graficoSemana(semana.conteudo,atividade);
+        const atividade=atividadeOS(dados,d.data_experiencia);graficoMapa(mapa.conteudo,atividade);
         linha.cab.lastChild.textContent=atividade.total+' dias · '+dados.ano;
-        configurarComparacao({root,linha,atividade,pessoa:d,colaboradores,api,signal});
+        configurarComparacao({root,linha,semana,atividade,pessoa:d,colaboradores,api,signal});
         const legenda=elemento('div','co-mapa-legenda');
         for(const [classe,texto] of [['ativo','Com OS'],['feriado-trabalhado','Feriado trabalhado'],['licenca','Férias/licenças'],['afastamento','Afastamento'],['justificada','Justificadas'],['ausencia','Faltas/sem OS'],['descanso','Folgas'],['futuro','Futuro/fora do vínculo']])legenda.append(elemento('span','co-amostra-'+classe,texto));
         mapa.area.append(legenda);

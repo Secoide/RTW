@@ -1,10 +1,12 @@
 const connection = require('../config/db');
 const FeriadosModel = require('./feriados.model');
+const { garantirColunaSetorColaborador, setorColaboradorSQL } = require('./colaborador-setor.model');
 async function carregarBase(ano) {
+  await garantirColunaSetorColaborador();
   const [colaboradores] = await connection.query([
     "SELECT f.id, f.nome, f.fotoperfil, f.versao_foto, DATE_FORMAT(f.data_experiencia, '%Y-%m-%d') AS admissao",
     'FROM funcionarios f JOIN tb_cargos c ON c.id = f.cargo',
-    'WHERE c.idsetor = 1 AND f.id NOT IN (999, 1000)',
+    `WHERE ${setorColaboradorSQL} = 1 AND f.id NOT IN (999, 1000)`,
     'AND NOT EXISTS (SELECT 1 FROM funcionarios_contem_exames fce JOIN exames e ON e.idexame = fce.idexame',
     "WHERE fce.idfuncionario = f.id AND LOWER(TRIM(e.nome)) = 'demissional') ORDER BY f.nome"
   ].join(' '));

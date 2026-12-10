@@ -11,7 +11,6 @@ import { initPreferenciasUsuario } from "../services/ui/user-preferences.js";
 import { initNotificacoesSininho } from "../services/sockets/socket-notifications.js";
 
 import { } from "../services/sockets/reconnect-service.js";
-import { initSantaDropWalkWrapper } from "../services/ui/christmas-painel-inicio.js";
 import { aplicarEasterEggTituloConquistas } from "../services/ui/EasterEgg/titulo-conquistas.js";
 import { observarPermissoesPorRoles } from "../state/role.js";
 
@@ -34,6 +33,9 @@ const TEMPO_SLIDE_RECONHECIMENTO_MS = 30000;
 const CHAVE_ULTIMO_RECONHECIMENTO_HOME = "home_ultimo_reconhecimento_colaborador";
 
 const CONQUISTAS_MANUAIS_HOME = {
+  CONSCIENCIA_AMBIENTAL: { icone: '🌿', nome: 'Consciência Ambiental', descricao: 'Participou de ações de reciclagem, descarte correto ou redução de desperdício.' },
+  ACAO_SOLIDARIA: { icone: '🤲', nome: 'Ação Solidária', descricao: 'Participou de campanhas sociais, arrecadações ou voluntariado.' },
+  CAMPANHA_SOS: { icone: '🛟', nome: 'Campanha SOS', descricao: 'Reconhece colaboradores que ajudaram em ações de apoio a pessoas afetadas por desastres ambientais ou outras situações de emergência.' },
   CIPA: { icone: "\u267b\ufe0f", nome: "Membro da CIPA", descricao: "Participa da Comiss\u00e3o Interna de Preven\u00e7\u00e3o de Acidentes." },
   BRIGADISTA: { icone: "\u26d1\ufe0f", nome: "Brigadista", descricao: "Integrante da Brigada de Emerg\u00eancia da empresa." },
   DESTAQUE_MES: { icone: "\ud83c\udfc5", nome: "Destaque do M\u00eas", descricao: "Reconhecimento mensal por desempenho, postura, entrega ou contribui\u00e7\u00e3o acima do esperado." },
@@ -798,7 +800,6 @@ export async function initHome() {
   await carregarAvisos();
   await carregarHallExperiencia();
   iniciarTourCardHall();
-  initSantaDropWalkWrapper();
 
   // ==========================================
   // SELEÇÃO DE ÍCONES -> AGORA FUNCIONA
@@ -2075,8 +2076,8 @@ async function carregarHallExperiencia() {
     const itens = lista.map(m => `
       <span
         class="medalha-item"
-        data-tooltip="${escaparHtmlHome(m?.titulo || 'Medalha')}"
-        title="${escaparHtmlHome(m?.titulo || 'Medalha')}"
+        data-tooltip="${escaparHtmlHome(m?.tooltip || m?.titulo || 'Medalha')}"
+        title="${escaparHtmlHome(m?.tooltip || m?.titulo || 'Medalha')}"
       >
         ${escaparHtmlHome(m?.icone || '🏅')}
       </span>
@@ -2118,6 +2119,13 @@ async function carregarHallExperiencia() {
         ${String(c.classeCard || "").includes("card-")
         ? '<span class="hall-bandeira-alvo" data-tour="hall-flag" aria-hidden="true"></span>'
         : ""}
+
+        ${c.campanha_sos_ativa ? `
+          <span class="hall-bandeira-sos" role="img" aria-label="Campanha SOS" title="Campanha SOS — reconhecimento válido por até seis meses, dentro do ano da conquista.">
+            <svg viewBox="0 0 25 50" aria-hidden="true" focusable="false">
+              <path d="M1 1 H24 V37 L12.5 49 L1 37 Z" fill="#fff" stroke="#d73838" stroke-width="1" />
+            </svg>
+          </span>` : ""}
 
         <div class="medalha" data-tour="hall-position">
           ${index + 1}º
@@ -2394,7 +2402,7 @@ function formatarDataConquistaHome(valor, tipo) {
     return `${mes} / ${data.getFullYear()}`;
   }
 
-  if (tipo === "DESTAQUE_ANO") {
+  if (tipo === "DESTAQUE_ANO" || tipo === "CIPA") {
     return String(data.getFullYear());
   }
 
@@ -2498,7 +2506,7 @@ function montarConquistasHome(colaboradores) {
           tiposManuaisRegistrados
         );
         const registro = tipo
-          ? registros.find(item => item.tipo === tipo)
+          ? registros.find(item => item.tipo === tipo && (!medalha.data || item.data === medalha.data))
           : null;
         const meta = registro && tipo ? CONQUISTAS_MANUAIS_HOME[tipo] : null;
         const tituloAutomatico = medalha?.titulo || "Reconhecimento";

@@ -214,27 +214,34 @@ export async function preencherCbxSetor($form) {
   }
 }
 
-// Cidade
-export async function preencherCbxCargo(idSetor, $form) {
+// Cargo
+export async function preencherCbxCargo(idSetor, $form, cargoSelecionado) {
   const $cbx = $form.find("#selectCargo");
-  $cbx.empty();
+  $cbx.empty().append('<option value="" disabled selected hidden>Selecione o Cargo...</option>');
+  if (idSetor == null || idSetor === "") return;
+
+  const setorAindaSelecionado = () => $cbx[0]?.isConnected
+    && String($form.find("#selectSetor").val()) === String(idSetor);
   try {
-    const res = await fetch(`/api/cargo/idSetor/${idSetor}`, {
+    const res = await fetch(`/api/cargo/idSetor/${encodeURIComponent(idSetor)}`, {
       method: "GET",
       credentials: "include",
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (!setorAindaSelecionado()) return;
 
-    $cbx.append('<option value="" disabled selected hidden>Selecione o Cargo...</option>');
     data.forEach(c => {
-      $cbx.append(`<option value="${c.id_cargo}">${c.cargo}</option>`);
+      $cbx.append(new Option(c.cargo, c.id_cargo));
     });
 
-    if (data.length === 1) {
+    if (cargoSelecionado != null) {
+      if (data.some(c => String(c.id_cargo) === String(cargoSelecionado))) $cbx.val(cargoSelecionado);
+    } else if (data.length === 1) {
       $cbx.val(data[0].id_cargo).trigger("change");
     }
   } catch (err) {
+    if (!setorAindaSelecionado()) return;
     console.error("Erro carregar cargos:", err);
     mostrarErroUI("Erro ao tentar preencher combobox Cargos");
   }

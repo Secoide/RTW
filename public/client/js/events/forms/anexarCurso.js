@@ -1,4 +1,5 @@
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
+import { carregarPermissoesDinamicas, podeAcaoRH } from "../../state/role.js";
 
 import {
     preencherCbxColaborador,
@@ -7,6 +8,8 @@ import {
 
 // /public/client/js/events/forms/anexarCurso.js
 async function open_form_AnexarCurso(idColab, idCurso) {
+    await carregarPermissoesDinamicas();
+    if (!podeAcaoRH('anexarCurso')) return;
     const $wrap = $('#form_anexarCurso');
 
     try {

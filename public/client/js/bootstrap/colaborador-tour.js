@@ -11,7 +11,7 @@ export const passosTourColaborador=[
   ['[aria-label="Expandir gráfico"]','Veja os detalhes mensais','Amplie o gráfico para consultar a comparação com mais espaço e uma tabela com os valores mensais e os totais.'],
   ['.co-clientes','Participações por cliente','As barras mostram as alocações registradas por cliente ao longo do histórico. Role dentro deste gráfico para ver todos. A disponibilidade depende do seu perfil de acesso.'],
   ['.co-mapa','Mapa de atividade','Cada quadrado representa um dia. As cores distinguem trabalho, feriado trabalhado, férias e licenças, justificativas, faltas e folgas. Passe sobre um dia para conferir a data e o motivo.'],
-  ['.co-semana','Ritmo da semana','Compare quantos dias com OS ocorreram em cada dia da semana. Sábados e domingos aparecem em destaque.'],
+  ['.co-semana','Ritmo da semana','Veja quantos dias com OS ocorreram em cada dia da semana. Ao comparar colaboradores em Dias com OS, as barras aparecem lado a lado com as mesmas cores.'],
   ['.co-ranking','Ranking e seleção rápida','O ranking reúne a pontuação anual dos colaboradores. Clique em uma pessoa para consultar seus dados. A lista permanece carregada durante a troca e destaca quem está selecionado.'],
   ['.co-ranking-ano','Escolha o ano do ranking','Este seletor altera apenas o ano do ranking. O resumo e os gráficos do colaborador continuam no ano apresentado em seus títulos.'],
   ['.co-ranking-ajuda-botao','Entenda os pontos','Dia normal vale +1, sábado +2 e domingo ou feriado +3. Faltas aprovadas descontam 2 pontos quando não justificadas e 1 quando justificadas. Férias e licenças não pontuam. Dias úteis sem OS são apenas informativos, sem desconto.'],

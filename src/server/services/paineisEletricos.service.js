@@ -55,6 +55,10 @@ async function listarPaineis() {
   return anexarImagensAosPaineis(await PaineisModel.listarPaineis());
 }
 
+async function listarPaineisParaOS() {
+  return PaineisModel.listarPaineisParaOS();
+}
+
 async function anexarImagensAosPaineis(paineis = []) {
   const ids = paineis.map(painel => painel.id_painel).filter(Boolean);
   const [imagens,diagramas] = await Promise.all([
@@ -279,6 +283,7 @@ async function deletarPainel(id) {
 
 module.exports = {
   listarPaineis,
+  listarPaineisParaOS,
   gerarProximoNumeroSerie,
   criarPainel,
   atualizarPainel,

@@ -1,6 +1,7 @@
 import { get_dadosColab } from "../../services/api/colaboradores-api.js";
 import { formatarCPF, copiarTexto } from "../../utils/formatters/strings-format.js";
 import { formatarData } from "../../utils/formatters/date-format.js";
+import { podeAcaoProgramacao } from "../../state/role.js";
 
 const PROGRAMACAO_EXPORT_PREFS_KEY = "programacao_exportar_preferencias";
 const PROGRAMACAO_EXPORT_PREFS_DEFAULT = {
@@ -15,11 +16,13 @@ export function initExportarDados() {
 
   // Botão "Exportar Dados" simples (RG/CPF)
   $(document).on("click.exportarProgramacao", ".bt_exportDados", function () {
+    if (!podeAcaoProgramacao('exportar')) return;
     exportarDADOS($(this));
   });
 
   // Botão que abre o menu popup
   $(document).on("click.exportarProgramacao", ".exportBtn", function (e) {
+    if (!podeAcaoProgramacao('exportar')) return;
     const $btn = $(this);
     const $menu = $("#popupMenuExportar");
 
@@ -40,6 +43,7 @@ export function initExportarDados() {
 
   // Clique nas opções do menu
   $(document).on("click.exportarProgramacao", ".popup-option", function () {
+    if (!podeAcaoProgramacao('exportar')) return;
     const type = $(this).data("type");
     const $btn = $("#popupMenuExportar").data("btn");
 

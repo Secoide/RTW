@@ -1,3 +1,9 @@
+export function calcularQuantidadeFaltante(total, atendida) {
+  const quantidadeTotal = Number(total) || 0;
+  const quantidadeAtendida = Math.max(0, Number(atendida) || 0);
+  return Math.max(0, Number((quantidadeTotal - quantidadeAtendida).toFixed(6)));
+}
+
 export function calcularValorRS(valor, icmsOrigem) {
 
   const icmsDestino = 17;

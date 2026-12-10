@@ -1,5 +1,5 @@
 import { ATRIBUTOS_POR_MATERIAL } from "../utils/material/material.config.js";
-import { criarEstadoVazio, exportarPrototipoJson, lerPrototipoJson } from "../utils/material/prototipo-atributos-arquivo.js";
+import { criarEstadoVazio, exportarPrototipoJson, lerPrototipoJson, recuperarOpcoesDasRelacoes } from "../utils/material/prototipo-atributos-arquivo.js";
 
 const STORAGE_KEY = "prototipo_atributos_material_v1";
 
@@ -1860,7 +1860,7 @@ function carregarEstado() {
         ? regra.valoresPai
         : (regra.valorPai ? [regra.valorPai] : [])
     }));
-    return estado;
+    return recuperarOpcoesDasRelacoes(estado);
   } catch {
     return padrao;
   }

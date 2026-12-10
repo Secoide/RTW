@@ -4,13 +4,17 @@ const state = {
   cargos: [],
   setores: [],
   vinculos: [],
+  delegacaoRh: null,
   filtro: 'todos',
   busca: '',
   buscaRecurso: '',
   origem: null,
   recurso: null,
+  efetivas: null,
   rascunho: null
 };
+
+let consultaEfetivas;
 
 const ACOES = [
   ['visualizar', 'Visualizar', 'Acesso à tela e aos registros'],
@@ -18,6 +22,34 @@ const ACOES = [
   ['editar', 'Editar', 'Alterar registros existentes'],
   ['excluir', 'Excluir', 'Remover registros']
 ];
+
+const GRUPO_FERRAMENTAS = ['menu.ferramentas', 'tool.calibracoes', 'tool.paineis', 'tool.numdocs'];
+
+const ROTULOS_ORIGEM = {
+  setor: 'Setor',
+  cargo: 'Cargo',
+  usuario: 'Próprio usuário',
+  administrador: 'Administrador',
+  sistema: 'Padrão do sistema',
+  empresa: 'Plano da empresa'
+};
+
+const ACOES_PROGRAMACAO = {
+  visualizar: 'Consultar a programação e os detalhes das OS',
+  adicionar: 'Cadastrar OS, anexar PDFs e vincular painéis',
+  editar: 'Alterar OS, equipes, prioridade e anotações, além de exportar',
+  excluir: 'Remover colaboradores da OS, anexos e vínculos de painéis'
+};
+const DESCRICOES_ACOES = {
+  'menu.programacao': ACOES_PROGRAMACAO,
+  'menu.rh': { editar: 'Alterar setor, dados do colaborador e anexos' },
+  'tool.calibracoes': {
+    visualizar: 'Consultar equipamentos, calendário e certificados',
+    adicionar: 'Cadastrar equipamentos, importar e anexar certificados',
+    editar: 'Alterar dados, compartilhar certificados e imprimir o calendário',
+    excluir: 'Remover equipamentos e certificados'
+  }
+};
 
 function escapeHtml(valor = '') {
   return String(valor)
@@ -33,15 +65,15 @@ function alvoChave(tipo, id) {
 }
 
 function obterAlvos() {
-  const cargosPorId = new Map(state.cargos.map(cargo => [Number(cargo.id), cargo]));
   const usuarios = state.usuarios.map(usuario => ({
     tipo: 'usuario',
     id: usuario.id,
     nome: usuario.nome,
     detalhe: usuario.cargo || 'Sem cargo',
     icone: 'fa-user',
+    podeEditarRh: usuario.podeEditarRh,
     idCargo: Number(usuario.id_cargo) || null,
-    idSetor: Number(cargosPorId.get(Number(usuario.id_cargo))?.idsetor) || null
+    idSetor: Number(usuario.id_setor) || null
   }));
   const cargos = state.cargos.map(cargo => ({
     tipo: 'cargo',
@@ -101,11 +133,11 @@ function obterVinculosAplicaveis(origem) {
 
 function obterNomeOrigem(tipo, id) {
   const lista = tipo === 'cargo' ? state.cargos : tipo === 'setor' ? state.setores : state.usuarios;
-  return lista.find(item => Number(item.id) === Number(id))?.nome || 'Origem não identificada';
+  return lista.find(item => Number(item.id) === Number(id))?.nome;
 }
 
 function obterDescricaoOrigem(tipo, id) {
-  const nome = obterNomeOrigem(tipo, id);
+  const nome = obterNomeOrigem(tipo, id) || 'Origem não identificada';
   if (tipo === 'cargo') return `Permissão herdada do cargo: ${nome}`;
   if (tipo === 'setor') return `Permissão herdada do setor: ${nome}`;
   return `Permissão direta do usuário: ${nome}`;
@@ -123,6 +155,16 @@ function obterVinculo(origem, recurso) {
     Number(v.idAlvo) === Number(origem?.id) &&
     v.recurso === recurso
   );
+}
+
+function obterDestinoAcesso(recurso) {
+  const acesso = state.efetivas?.[recurso];
+  if (state.delegacaoRh || !['setor', 'cargo'].includes(acesso?.origem)) return null;
+
+  const alvos = acesso.origem === 'setor' ? state.setores : state.cargos;
+  const alvo = alvos.find(item => Number(item.id) === Number(acesso.idOrigem));
+  const tela = state.recursos.find(item => item.chave === acesso.recursoOrigem);
+  return alvo && tela ? { tipo: acesso.origem, id: alvo.id, nome: alvo.nome, tela } : null;
 }
 
 function mostrarMensagem(texto, tipo = '') {
@@ -151,8 +193,64 @@ async function carregarConfiguracao() {
   state.usuarios = Array.isArray(dados.usuarios) ? dados.usuarios : [];
   state.cargos = Array.isArray(dados.cargos) ? dados.cargos : [];
   state.setores = Array.isArray(dados.setores) ? dados.setores : [];
+  state.delegacaoRh = dados.delegacaoRh || null;
   state.vinculos = (Array.isArray(dados.vinculos) ? dados.vinculos : [])
     .filter(vinculo => !permitidos || permitidos.has(vinculo.recurso));
+}
+
+async function carregarPermissoesEfetivas() {
+  consultaEfetivas?.abort();
+  state.efetivas = null;
+  const estado = document.getElementById('permissoesEstadoEfetivas');
+  if (estado) estado.textContent = '';
+  if (state.origem?.tipo !== 'usuario') return;
+
+  const consulta = new AbortController();
+  consultaEfetivas = consulta;
+  if (estado) estado.textContent = 'Consultando o acesso do usuário…';
+  try {
+    const resposta = await fetch(`/api/permissoes/usuarios/${encodeURIComponent(state.origem.id)}/efetivas`, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: consulta.signal
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível consultar o acesso do usuário.');
+    if (consulta.signal.aborted) return;
+    state.efetivas = dados.permissoes;
+    if (estado) estado.textContent = '';
+    renderizarTelas();
+    renderizarEditor();
+  } catch (erro) {
+    if (!consulta.signal.aborted && estado) estado.textContent = erro.message;
+  }
+}
+
+function renderizarAcessoEfetivo(recurso, detalhado = false) {
+  const acesso = state.efetivas?.[recurso];
+  if (!acesso) return '';
+
+  const tipo = Object.hasOwn(ROTULOS_ORIGEM, acesso.origem) ? acesso.origem : '';
+  const nome = tipo === 'cargo' || tipo === 'setor' ? obterNomeOrigem(tipo, acesso.idOrigem) : '';
+  const origem = [ROTULOS_ORIGEM[tipo], nome].filter(Boolean).join(' · ');
+  const via = recurso !== acesso.recursoOrigem && acesso.recursoOrigem === 'menu.ferramentas' ? 'via Ferramentas' : '';
+  const descricao = [origem, via].filter(Boolean).join(' · ');
+  const acoes = ACOES.filter(([chave]) => acesso.acoes.includes(chave));
+  const origemColetiva = tipo === 'setor' || tipo === 'cargo';
+  const acoesDaOrigem = origemColetiva ? acoes.filter(([chave]) => chave === 'visualizar') : acoes;
+  const acoesIndividuais = origemColetiva ? acoes.filter(([chave]) => chave !== 'visualizar') : [];
+  const rotulos = lista => lista.map(([chave, rotulo]) =>
+    `<span class="permissoes-acao-efetiva">${chave === 'adicionar' && !detalhado ? 'Adicionar' : rotulo}</span>`
+  ).join('');
+  const situacao = descricao ? 'Sem acesso' : 'Sem regra configurada';
+  return `
+    <span class="permissoes-efetivas">
+      ${descricao ? `<span class="permissoes-origem-efetiva ${tipo}" title="${escapeHtml(descricao)}">${escapeHtml(descricao)}</span>` : ''}
+      <span class="permissoes-acoes-efetivas">${rotulos(acoesDaOrigem) || `<span class="permissoes-sem-acesso">${situacao}</span>`}</span>
+      ${acoesIndividuais.length ? `
+        <span class="permissoes-origem-efetiva usuario">Próprio usuário</span>
+        <span class="permissoes-acoes-efetivas">${rotulos(acoesIndividuais)}</span>` : ''}
+    </span>`;
 }
 
 function renderizarAlvos() {
@@ -170,6 +268,7 @@ function renderizarAlvos() {
 
   if (!alvos.length) {
     lista.innerHTML = '<div class="permissoes-vazio">Nenhuma origem encontrada.</div>';
+    requestAnimationFrame(desenharLinhas);
     return;
   }
 
@@ -186,6 +285,13 @@ function renderizarAlvos() {
       </div>
     `;
   }).join('');
+  requestAnimationFrame(desenharLinhas);
+}
+
+function recursoVisivel(recurso) {
+  if (!recurso.chave.startsWith('tool.') || state.origem?.tipo !== 'usuario') return true;
+  const acesso = state.efetivas?.[recurso.chave];
+  return Boolean(acesso && acesso.origem !== 'empresa');
 }
 
 function renderizarTelas() {
@@ -199,6 +305,7 @@ function renderizarTelas() {
 
   const termo = state.buscaRecurso.toLowerCase();
   const recursos = state.recursos.filter(recurso => {
+    if (!recursoVisivel(recurso)) return false;
     if (!termo) return true;
     return `${recurso.nome} ${recurso.chave} ${recurso.descricao || ''}`.toLowerCase().includes(termo);
   });
@@ -207,8 +314,9 @@ function renderizarTelas() {
     container.innerHTML = '<div class="permissoes-vazio">Nenhuma tela encontrada.</div>';
     return;
   }
-  container.innerHTML = recursos.map(recurso => {
-    const vinculos = vinculosOrigem.filter(item => item.recurso === recurso.chave);
+  const renderizarCartao = recurso => {
+    const usuarioSelecionado = state.origem?.tipo === 'usuario';
+    const vinculos = usuarioSelecionado ? [] : vinculosOrigem.filter(item => item.recurso === recurso.chave);
     const selecionada = state.recurso === recurso.chave;
     const badges = vinculos.map(vinculo => {
       const tipo = vinculo.origemAplicavel?.tipo || vinculo.tipo;
@@ -218,14 +326,23 @@ function renderizarTelas() {
     }).join('');
     return `
       <button type="button" class="permissoes-tela ${selecionada ? 'selecionada' : ''}"
-              data-recurso="${escapeHtml(recurso.chave)}" title="Configurar ${escapeHtml(recurso.nome)}">
-        ${badges}
-        <i class="fa-solid ${escapeHtml(recurso.icone || 'fa-lock')}"></i>
-        <span class="permissoes-tela-nome">${escapeHtml(recurso.nome)}</span>
-        <span class="permissoes-tela-chave">${escapeHtml(recurso.chave)}</span>
+              data-recurso="${escapeHtml(recurso.chave)}" aria-pressed="${selecionada}" title="Configurar ${escapeHtml(recurso.nome)}">
+        <span class="permissoes-tela-identidade">
+          <i class="fa-solid ${escapeHtml(recurso.icone || 'fa-lock')}" aria-hidden="true"></i>
+          <span class="permissoes-tela-nome">${escapeHtml(recurso.nome)}</span>
+        </span>
+        ${badges ? `<span class="permissoes-tela-vinculos">${badges}</span>` : ''}
+        ${usuarioSelecionado ? renderizarAcessoEfetivo(recurso.chave) : ''}
       </button>
     `;
-  }).join('');
+  };
+
+  const ferramentas = GRUPO_FERRAMENTAS.map(chave => recursos.find(recurso => recurso.chave === chave)).filter(Boolean);
+  const restantes = recursos.filter(recurso => !GRUPO_FERRAMENTAS.includes(recurso.chave));
+  const grupoFerramentas = ferramentas.length
+    ? `<div class="permissoes-grupo-ferramentas" role="group" aria-label="Ferramentas">${ferramentas.map(renderizarCartao).join('')}</div>`
+    : '';
+  container.innerHTML = grupoFerramentas + restantes.map(renderizarCartao).join('');
   requestAnimationFrame(desenharLinhas);
 }
 
@@ -236,14 +353,13 @@ function renderizarEditor() {
   if (!state.origem) {
     editor.innerHTML = `
       <div class="permissoes-editor-vazio">
-        <i class="fa-solid fa-arrow-left"></i>
-        <strong>Selecione uma origem</strong>
-        <span>Depois clique ou arraste até uma tela.</span>
+        <strong>Selecione um usuário, cargo ou setor</strong>
+        <span>Em seguida, escolha a tela.</span>
       </div>`;
     return;
   }
 
-  const recurso = state.recursos.find(item => item.chave === state.recurso);
+  const recurso = state.recursos.find(item => item.chave === state.recurso && recursoVisivel(item));
   if (!recurso) {
     editor.innerHTML = `
       <div class="permissoes-selecao">
@@ -251,18 +367,28 @@ function renderizarEditor() {
         <strong>${escapeHtml(state.origem.nome)}</strong>
       </div>
       <div class="permissoes-editor-vazio">
-        <i class="fa-solid fa-arrow-left"></i>
         <strong>Selecione uma tela</strong>
-        <span>As opções de acesso aparecerão aqui.</span>
       </div>`;
     return;
   }
 
   const vinculo = obterVinculo(state.origem, recurso.chave);
-  const valores = state.rascunho || vinculo || { visualizar: false, adicionar: false, editar: false, excluir: false };
+  const valores = state.rascunho || vinculo;
+  const delegacao = state.delegacaoRh;
+  const podeSalvar = !delegacao || state.origem.podeEditarRh;
+  const usuarioSelecionado = state.origem.tipo === 'usuario';
+  const aguardandoAcesso = usuarioSelecionado && !vinculo && state.efetivas === null;
+  const acessoEfetivo = usuarioSelecionado ? renderizarAcessoEfetivo(recurso.chave, true) : '';
+  const acesso = usuarioSelecionado ? state.efetivas?.[recurso.chave] : null;
+  const visualizacaoHerdada = acesso?.recursoOrigem === recurso.chave && ['setor', 'cargo'].includes(acesso.origem);
+  const acoesEditaveis = usuarioSelecionado ? ACOES : ACOES.filter(([chave]) => chave === 'visualizar');
+  const destinoAcesso = usuarioSelecionado ? obterDestinoAcesso(recurso.chave) : null;
+  const tituloAtalho = destinoAcesso
+    ? `Configurar ${destinoAcesso.tela.nome} para ${ROTULOS_ORIGEM[destinoAcesso.tipo].toLowerCase()} ${destinoAcesso.nome}`
+    : '';
 
   editor.innerHTML = `
-    <div class="permissoes-selecao">
+    <div class="permissoes-selecao" tabindex="-1">
       <small>${obterRotuloTipoOrigem(state.origem.tipo)}</small>
       <strong>${escapeHtml(state.origem.nome)}</strong>
     </div>
@@ -270,18 +396,32 @@ function renderizarEditor() {
       <i class="fa-solid ${escapeHtml(recurso.icone || 'fa-lock')}"></i>
       <div><strong>${escapeHtml(recurso.nome)}</strong><small>${escapeHtml(recurso.descricao || recurso.chave)}</small></div>
     </div>
+    ${destinoAcesso ? `
+      <button type="button" class="permissoes-resumo-efetivo" data-abrir-origem-acesso title="${escapeHtml(tituloAtalho)}">
+        <span class="permissoes-resumo-efetivo-titulo"><strong>Acesso atual</strong><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+        ${acessoEfetivo}
+      </button>` : acessoEfetivo ? `
+      <div class="permissoes-resumo-efetivo"><strong>Acesso atual</strong>${acessoEfetivo}</div>` : ''}
+    ${usuarioSelecionado ? `
+      <h3 class="permissoes-regra-titulo">Regra individual</h3>
+      <p class="permissoes-regra-dica">Marque as ações que este usuário poderá executar quando tiver acesso à tela.</p>` : ''}
     <div class="permissoes-checks" data-tour="permissoes-acoes">
-      ${ACOES.map(([chave, nome, descricao]) => `
-        <label class="permissoes-check">
-          <input type="checkbox" data-permissao-acao="${chave}" ${valores[chave] ? 'checked' : ''}>
-          <span>${nome}</span><small>${descricao}</small>
-        </label>
-      `).join('')}
+      ${acoesEditaveis.map(([chave, nome, descricao]) => {
+        const herdada = chave === 'visualizar' && visualizacaoHerdada;
+        const marcada = herdada || !valores ? acesso?.acoes.includes(chave) : valores[chave];
+        const bloqueada = herdada || aguardandoAcesso || !podeSalvar || (delegacao && !delegacao.acoes.includes(chave));
+        const ajuda = herdada ? `Definido pelo ${acesso.origem}` : DESCRICOES_ACOES[recurso.chave]?.[chave] || descricao;
+        return `
+          <label class="permissoes-check">
+            <input type="checkbox" data-permissao-acao="${chave}" ${herdada ? 'data-visualizacao-herdada' : ''} ${marcada ? 'checked' : ''} ${bloqueada ? 'disabled' : ''}>
+            <span>${nome}</span><small>${ajuda}</small>
+          </label>`;
+      }).join('')}
     </div>
     <div class="permissoes-editor-acoes">
-      <button type="button" class="bt_padrao" id="btnSalvarVinculo" data-tour="permissoes-salvar"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
-      <button type="button" class="bt_padrao permissoes-btn-remover" id="btnRemoverVinculo" data-tour="permissoes-remover" ${vinculo ? '' : 'disabled'} title="Remover vínculo e voltar à regra antiga">
-        <i class="fa-solid fa-link-slash"></i>
+      <button type="button" class="permissoes-btn permissoes-btn-salvar" id="btnSalvarVinculo" data-tour="permissoes-salvar" ${podeSalvar ? '' : 'data-rh-bloqueado'} ${aguardandoAcesso ? 'disabled' : ''}><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Salvar</button>
+      <button type="button" class="permissoes-btn permissoes-btn-remover" id="btnRemoverVinculo" data-tour="permissoes-remover" ${delegacao ? 'data-rh-bloqueado' : vinculo ? '' : 'disabled'} title="Remover este vínculo" aria-label="Remover vínculo">
+        <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
       </button>
     </div>
   `;
@@ -330,7 +470,7 @@ function iniciarTourPermissoes() {
             element: '[data-tour="permissoes-origens"]',
             popover: {
               title: '1. Escolha a origem',
-              description: 'À esquerda estão usuários, cargos e setores. A permissão por setor vale para os cargos daquele setor; cargo e usuário podem criar regras mais específicas.'
+              description: 'O setor define quem pode visualizar a tela. Sem regra do setor, a visualização pode vir do cargo ou do usuário. As demais ações são configuradas por usuário.'
             }
           },
           {
@@ -365,7 +505,7 @@ function iniciarTourPermissoes() {
             element: '[data-tour="permissoes-cartoes"]',
             popover: {
               title: 'Linhas e vínculos',
-              description: 'As linhas mostram os vínculos diretos e herdados da origem selecionada. Passe o mouse nos ícones dos cartões para saber qual cargo ou setor concedeu o acesso.'
+              description: 'Ao selecionar um usuário, cada cartão mostra a origem da visualização e as ações individuais. As linhas tracejadas indicam vínculos secundários ou acesso bloqueado.'
             }
           },
           {
@@ -400,7 +540,7 @@ function iniciarTourPermissoes() {
             element: '[data-tour="permissoes-remover"]',
             popover: {
               title: 'Remova uma exceção',
-              description: 'O botão de corrente quebrada remove o vínculo. Quando removido, volta a valer a regra antiga do sistema para aquele usuário ou cargo.'
+              description: 'O botão de corrente quebrada remove o vínculo. O sistema passa a considerar as regras que ainda estiverem configuradas para a tela.'
             }
           },
           {
@@ -417,14 +557,40 @@ function iniciarTourPermissoes() {
   });
 }
 
-function selecionarOrigem(tipo, id) {
+function definirFiltroAlvos(filtro) {
+  state.filtro = filtro;
+  document.querySelectorAll('[data-filtro-alvo]').forEach(item => {
+    const ativo = item.dataset.filtroAlvo === filtro;
+    item.classList.toggle('ativo', ativo);
+    item.setAttribute('aria-pressed', String(ativo));
+  });
+}
+
+function selecionarOrigem(tipo, id, recurso = state.recurso) {
   const alvo = obterAlvos().find(item => item.tipo === tipo && Number(item.id) === Number(id));
   if (!alvo) return;
   state.origem = alvo;
+  state.recurso = recurso;
   state.rascunho = null;
+  carregarPermissoesEfetivas();
   renderizarAlvos();
   renderizarTelas();
   renderizarEditor();
+}
+
+function abrirConfiguracaoOrigem() {
+  const destino = obterDestinoAcesso(state.recurso);
+  if (!destino) return;
+
+  if (state.filtro !== 'todos') definirFiltroAlvos(destino.tipo);
+  state.busca = '';
+  document.getElementById('permissoesBuscaAlvo').value = '';
+  if (destino.tela.chave !== state.recurso) {
+    state.buscaRecurso = '';
+    document.getElementById('permissoesBuscaRecurso').value = '';
+  }
+  selecionarOrigem(destino.tipo, destino.id, destino.tela.chave);
+  document.querySelector('#permissoesEditorConteudo .permissoes-selecao')?.focus();
 }
 
 function selecionarRecurso(chave) {
@@ -442,33 +608,39 @@ function selecionarRecurso(chave) {
 function coletarRascunho() {
   const valores = {};
   document.querySelectorAll('[data-permissao-acao]').forEach(input => {
+    if (input.hasAttribute('data-visualizacao-herdada')) {
+      valores.visualizar = Boolean(obterVinculo(state.origem, state.recurso)?.visualizar);
+      return;
+    }
     valores[input.dataset.permissaoAcao] = input.checked;
   });
   return valores;
 }
 
 async function salvarVinculo() {
-  if (!state.origem || !state.recurso) return;
+  if (!state.origem || !state.recurso || (state.delegacaoRh && !state.origem.podeEditarRh)) return;
+  const { origem, recurso } = state;
   const valores = coletarRascunho();
   const resposta = await fetch('/api/permissoes/vinculo', {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      tipo: state.origem.tipo,
-      idAlvo: state.origem.id,
-      recurso: state.recurso,
+      tipo: origem.tipo,
+      idAlvo: origem.id,
+      recurso,
       ...valores
     })
   });
   const dados = await resposta.json().catch(() => ({}));
   if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível salvar o vínculo.');
 
-  const existente = obterVinculo(state.origem, state.recurso);
-  const novo = { tipo: state.origem.tipo, idAlvo: state.origem.id, recurso: state.recurso, ...valores };
+  const existente = obterVinculo(origem, recurso);
+  const novo = { tipo: origem.tipo, idAlvo: origem.id, recurso, ...valores };
   if (existente) Object.assign(existente, novo);
   else state.vinculos.push(novo);
-  state.rascunho = null;
+  if (state.origem === origem && state.recurso === recurso) state.rascunho = null;
+  carregarPermissoesEfetivas();
   renderizarAlvos();
   renderizarTelas();
   renderizarEditor();
@@ -477,60 +649,85 @@ async function salvarVinculo() {
 }
 
 async function removerVinculo() {
-  if (!state.origem || !state.recurso || !obterVinculo(state.origem, state.recurso)) return;
+  if (state.delegacaoRh || !state.origem || !state.recurso || !obterVinculo(state.origem, state.recurso)) return;
+  const { origem, recurso } = state;
   const resposta = await fetch('/api/permissoes/vinculo', {
     method: 'DELETE',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tipo: state.origem.tipo, idAlvo: state.origem.id, recurso: state.recurso })
+    body: JSON.stringify({ tipo: origem.tipo, idAlvo: origem.id, recurso })
   });
   const dados = await resposta.json().catch(() => ({}));
   if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível remover o vínculo.');
-  state.vinculos = state.vinculos.filter(v => !(v.tipo === state.origem.tipo && Number(v.idAlvo) === Number(state.origem.id) && v.recurso === state.recurso));
-  state.rascunho = null;
+  state.vinculos = state.vinculos.filter(v => !(v.tipo === origem.tipo && Number(v.idAlvo) === Number(origem.id) && v.recurso === recurso));
+  if (state.origem === origem && state.recurso === recurso) state.rascunho = null;
+  carregarPermissoesEfetivas();
   renderizarAlvos();
   renderizarTelas();
   renderizarEditor();
-  mostrarMensagem('Vínculo removido. A regra antiga voltou a valer.', 'sucesso');
+  mostrarMensagem('Vínculo removido.', 'sucesso');
   window.dispatchEvent(new CustomEvent('permissoes:atualizadas'));
 }
 
-function pontoRelativo(elemento, container) {
-  const rect = elemento.getBoundingClientRect();
-  const base = container.getBoundingClientRect();
-  return {
-    x: rect.left - base.left,
-    y: rect.top - base.top + rect.height / 2,
-    direita: rect.right - base.left,
-    esquerda: rect.left - base.left
-  };
+function obterLinhasDeVinculo(origem) {
+  const configuradas = obterVinculosAplicaveis(origem);
+  if (origem.tipo !== 'usuario') {
+    return configuradas.map(({ recurso, tipo, visualizar }) => ({ recurso, tipo, estado: visualizar ? 'ativa' : 'bloqueada' }));
+  }
+
+  const linhas = new Map();
+  for (const { recurso, tipo } of configuradas) {
+    linhas.set(`${recurso}:${tipo}`, { recurso, tipo, estado: 'configurada' });
+  }
+  for (const [recurso, acesso] of Object.entries(state.efetivas || {})) {
+    const tipo = acesso.origem;
+    if (!['usuario', 'cargo', 'setor'].includes(tipo)) continue;
+    const estado = acesso.acoes.includes('visualizar') ? 'ativa' : 'bloqueada';
+    linhas.set(`${recurso}:${tipo}`, { recurso, tipo, estado });
+    if (acesso.acoes.some(acao => acao !== 'visualizar')) {
+      linhas.set(`${recurso}:usuario`, { recurso, tipo: 'usuario', estado: 'ativa' });
+    }
+  }
+  return [...linhas.values()];
 }
 
 function desenharLinhas() {
   const layout = document.getElementById('permissoesLayout');
   const grupo = document.getElementById('permissoesLinhasGrupo');
-  if (!layout || !grupo) return;
-  const base = layout.getBoundingClientRect();
+  const lista = document.getElementById('permissoesListaAlvos');
+  const telas = document.getElementById('permissoesTelas');
+  if (!layout || !grupo || !lista || !telas) return;
   grupo.innerHTML = '';
 
   if (!state.origem) return;
+  const origem = lista.querySelector(`[data-alvo-tipo="${state.origem.tipo}"][data-alvo-id="${state.origem.id}"]`);
+  if (!origem) return;
 
-  const vinculosAplicaveis = obterVinculosAplicaveis(state.origem);
-  vinculosAplicaveis
-    .forEach(vinculo => {
-    const origem = document.querySelector(`[data-alvo-tipo="${state.origem.tipo}"][data-alvo-id="${state.origem.id}"]`);
-    const tela = document.querySelector(`[data-recurso="${CSS.escape(vinculo.recurso)}"]`);
-    if (!origem || !tela) return;
-    const a = pontoRelativo(origem, layout);
-    const b = pontoRelativo(tela, layout);
-    const x1 = a.direita;
-    const x2 = b.esquerda;
+  const base = layout.getBoundingClientRect();
+  const limiteOrigem = lista.getBoundingClientRect();
+  const limiteDestino = telas.getBoundingClientRect();
+  const pontoOrigem = origem.getBoundingClientRect();
+  const meioOrigem = pontoOrigem.top + pontoOrigem.height / 2;
+  if (meioOrigem < limiteOrigem.top || meioOrigem > limiteOrigem.bottom) return;
+
+  const deslocamento = { usuario: -5, cargo: 0, setor: 5 };
+  const x1 = pontoOrigem.right - base.left;
+  for (const { recurso, tipo, estado } of obterLinhasDeVinculo(state.origem)) {
+    const tela = telas.querySelector(`[data-recurso="${CSS.escape(recurso)}"]`);
+    if (!tela) continue;
+    const destino = tela.getBoundingClientRect();
+    const meioDestino = destino.top + destino.height / 2;
+    if (meioDestino < limiteDestino.top || meioDestino > limiteDestino.bottom) continue;
+
+    const x2 = destino.left - base.left;
+    const y1 = meioOrigem - base.top + deslocamento[tipo];
+    const y2 = meioDestino - base.top + deslocamento[tipo];
     const distancia = Math.max(26, (x2 - x1) * .48);
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('class', `permissoes-linha ${vinculo.origemAplicavel?.tipo || vinculo.tipo} ${vinculo.visualizar ? 'ativa' : ''}`);
-    path.setAttribute('d', `M ${x1} ${a.y} C ${x1 + distancia} ${a.y}, ${x2 - distancia} ${b.y}, ${x2} ${b.y}`);
+    path.setAttribute('class', `permissoes-linha ${tipo} ${estado}`);
+    path.setAttribute('d', `M ${x1} ${y1} C ${x1 + distancia} ${y1}, ${x2 - distancia} ${y2}, ${x2} ${y2}`);
     grupo.appendChild(path);
-    });
+  }
 }
 
 function iniciarEventos() {
@@ -560,8 +757,7 @@ function iniciarEventos() {
 
   document.querySelectorAll('[data-filtro-alvo]').forEach(botao => {
     botao.addEventListener('click', () => {
-      state.filtro = botao.dataset.filtroAlvo;
-      document.querySelectorAll('[data-filtro-alvo]').forEach(item => item.classList.toggle('ativo', item === botao));
+      definirFiltroAlvos(botao.dataset.filtroAlvo);
       renderizarAlvos();
     });
   });
@@ -571,6 +767,10 @@ function iniciarEventos() {
   });
 
   document.getElementById('permissoesEditor')?.addEventListener('click', async event => {
+    if (event.target.closest('[data-abrir-origem-acesso]')) {
+      abrirConfiguracaoOrigem();
+      return;
+    }
     const salvar = event.target.closest('#btnSalvarVinculo');
     const remover = event.target.closest('#btnRemoverVinculo');
     if (!salvar && !remover) return;
@@ -585,6 +785,9 @@ function iniciarEventos() {
   document.getElementById('btnAtualizarPermissoes')?.addEventListener('click', async () => {
     try {
       await carregarConfiguracao();
+      const origem = state.origem;
+      state.origem = origem ? obterAlvos().find(alvo => alvo.tipo === origem.tipo && Number(alvo.id) === Number(origem.id)) || null : null;
+      carregarPermissoesEfetivas();
       renderizarAlvos();
       renderizarTelas();
       renderizarEditor();
@@ -596,6 +799,8 @@ function iniciarEventos() {
 
   window.addEventListener('resize', desenharLinhas);
   layout?.addEventListener('scroll', desenharLinhas, { passive: true });
+  lista?.addEventListener('scroll', desenharLinhas, { passive: true });
+  telas?.addEventListener('scroll', desenharLinhas, { passive: true });
 }
 
 export async function initPermissoes() {

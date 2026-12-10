@@ -113,13 +113,6 @@ async function buscarUsuariosRH() {
   return rows;
 }
 
-async function usuarioPodeAprovarFalta(idUsuario, role) {
-  if ([4, 99].includes(Number(role))) return true;
-
-  const usuarios = await buscarUsuariosRH();
-  return usuarios.some(usuario => Number(usuario.id) === Number(idUsuario));
-}
-
 async function buscarPendenteResponsavelOS(idFuncionario) {
   await garantirTabelas();
 
@@ -315,14 +308,8 @@ async function solicitarFaltaIndevida({ idInterrupcao, idFuncionario, data, soli
   };
 }
 
-async function decidirFaltaIndevida({ idAprovacao, justificada, aprovadorId, aprovadorRole, file }) {
+async function decidirFaltaIndevida({ idAprovacao, justificada, aprovadorId, file }) {
   await garantirTabelas();
-
-  if (!await usuarioPodeAprovarFalta(aprovadorId, aprovadorRole)) {
-    const erro = new Error('Apenas o setor de RH pode analisar esta falta.');
-    erro.status = 403;
-    throw erro;
-  }
 
   const [rows] = await connection.query(`
     SELECT a.*, fi.id_func, fi.datainicio, f.nome AS nome_funcionario
@@ -398,14 +385,8 @@ async function decidirFaltaIndevida({ idAprovacao, justificada, aprovadorId, apr
   };
 }
 
-async function excluirFaltaPendente({ idInterrupcao, aprovadorId, aprovadorRole }) {
+async function excluirFaltaPendente(idInterrupcao) {
   await garantirTabelas();
-
-  if (!await usuarioPodeAprovarFalta(aprovadorId, aprovadorRole)) {
-    const erro = new Error('Apenas o setor de RH pode excluir esta falta pendente.');
-    erro.status = 403;
-    throw erro;
-  }
 
   const [faltas] = await connection.query(`
     SELECT id_funcInterrups

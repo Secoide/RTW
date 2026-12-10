@@ -1,18 +1,18 @@
 <main id="ferramentas">
   
   <nav class="ferramentas-tabs" aria-label="Ferramentas disponíveis">
-    <button type="button" class="ferramentas-tab active" data-tool-tab="calibracoes" data-permission="menu.ferramentas" data-feature="tool.calibracoes"><i class="fa-solid fa-gauge-high"></i><span>Calibrações</span></button>
-    <button type="button" class="ferramentas-tab" data-tool-tab="paineis" data-permission="menu.ferramentas" data-feature="tool.paineis">
+    <button type="button" class="ferramentas-tab" data-tool-tab="calibracoes" data-permission="menu.ferramentas" data-feature="tool.calibracoes" hidden><i class="fa-solid fa-gauge-high"></i><span>Calibrações</span></button>
+    <button type="button" class="ferramentas-tab" data-tool-tab="paineis" data-permission="menu.ferramentas" data-feature="tool.paineis" hidden>
       <i class="fa-solid fa-table-list"></i>
       <span>Registros Painel Elétrico</span>
     </button>
-    <button type="button" class="ferramentas-tab" data-tool-tab="numdocs" data-permission="menu.ferramentas" data-feature="tool.numdocs">
+    <button type="button" class="ferramentas-tab" data-tool-tab="numdocs" data-permission="menu.ferramentas" data-feature="tool.numdocs" hidden>
       <i class="fa-solid fa-file-signature"></i>
       <span>Numeração Documentos</span>
     </button>
   </nav>
 
-  <section class="ferramenta-card ferramenta-numdocs ferramentas-tool-panel" data-tool-panel="numdocs">
+  <section class="ferramenta-card ferramenta-numdocs ferramentas-tool-panel" data-tool-panel="numdocs" data-ferramentas-recurso="tool.numdocs">
     <div class="ferramenta-card-head">
       <div>
         <span>Padronização de arquivos</span>
@@ -118,8 +118,8 @@
     </div>
   </section>
 
-  <section class="ferramenta-card ferramenta-paineis ferramentas-tool-panel" data-tool-panel="paineis">
-    <div class="ferramenta-card-head painel-page-head"><div class="painel-page-title"><h3>Painéis elétricos</h3><p>Cadastro, produção e documentação em um só lugar.</p></div><div class="painel-head-actions"><button type="button" id="painelAtualizar" class="ferramenta-btn ferramenta-btn-ghost">Atualizar</button><button type="button" id="painelNovo" class="ferramenta-btn ferramenta-btn-primary">+ Novo painel</button></div></div>
+  <section class="ferramenta-card ferramenta-paineis ferramentas-tool-panel" data-tool-panel="paineis" data-ferramentas-recurso="tool.paineis">
+    <div class="ferramenta-card-head painel-page-head"><div class="painel-page-title"><h3>Painéis elétricos</h3><p>Cadastro, produção e documentação em um só lugar.</p></div><div class="painel-head-actions"><button type="button" id="painelAtualizar" class="ferramenta-btn ferramenta-btn-ghost">Atualizar</button><button type="button" id="painelNovo" data-ferramentas-acao="adicionar" class="ferramenta-btn ferramenta-btn-primary">+ Novo painel</button></div></div>
     <div id="painelResumo" class="painel-resumo" aria-live="polite"></div>
     <div class="painel-search-row"><label><span class="cal-sr">Buscar painel</span><input id="painelBusca" type="search" placeholder="Buscar cliente, série, atuação ou responsável…"></label><span id="painelContagem"></span></div>
 
@@ -151,16 +151,17 @@
   </section>
 
 
-  <section id="calibracoes" class="ferramenta-card ferramentas-tool-panel active" data-tool-panel="calibracoes" aria-label="Controle de calibrações">
+  <section id="calibracoes" class="ferramenta-card ferramentas-tool-panel" data-tool-panel="calibracoes" aria-label="Controle de calibrações">
     <header class="cal-header"><div><small>Equipamentos de medição</small><h3>Calibrações</h3></div><div class="cal-actions"><button type="button" id="cal-tour-help" class="cal-btn cal-tour-help" title="Como usar Calibrações" aria-label="Abrir tour de Calibrações">?</button><button type="button" data-cal-action="importar" class="cal-btn">Importar planilha de referência</button><button type="button" data-cal-action="atualizar" class="cal-btn" title="Atualizar lista">Atualizar</button><button type="button" data-cal-action="novo" class="cal-btn cal-primary">+ Equipamento</button></div></header>
     <div id="cal-resumo" class="cal-resumo" aria-label="Resumo dos vencimentos"></div>
     <div class="cal-filters"><label class="cal-search"><span class="cal-sr">Buscar equipamento</span><input id="cal-busca" type="search" placeholder="Buscar nome, modelo, série ou código…"></label><label><span class="cal-sr">Situação</span><select id="cal-filtro"><option value="todos">Todas as situações</option><option value="vencida">Vencidas</option><option value="proxima">Vencem em até 30 dias</option><option value="regular">Em dia</option><option value="pendente">Sem validade informada</option><option value="arquivados">Arquivados</option></select></label><span id="cal-contagem"></span></div>
     <p id="cal-mensagem" class="cal-message" role="status" aria-live="polite"></p>
     <div class="cal-workspace"><div id="cal-cards" class="cal-cards" aria-label="Equipamentos"></div><aside id="cal-inspector" class="cal-inspector"><div class="cal-empty">Selecione um equipamento para consultar os certificados e o histórico.</div></aside></div>
     <section class="cal-timeline" aria-labelledby="cal-timeline-title">
-      <header class="cal-timeline-head"><div><h4 id="cal-timeline-title">Calendário de calibrações</h4><small>Histórico por equipamento · ordem alfabética</small></div><div class="cal-timeline-controls"><span class="cal-timeline-legend"><span><i class="cal-legend-start"></i>Calibração</span><span><i class="cal-legend-end"></i>Vencimento</span></span><div class="cal-timeline-navigation" aria-label="Navegação por mês"><button type="button" class="cal-btn" id="cal-timeline-prev" aria-label="Mês anterior">‹</button><button type="button" class="cal-btn" id="cal-timeline-today">Hoje</button><button type="button" class="cal-btn" id="cal-timeline-next" aria-label="Próximo mês">›</button></div><button type="button" class="cal-btn" data-cal-action="imprimir-calendario" title="Imprimir ou salvar calendário em PDF">Imprimir / PDF</button><button type="button" id="cal-timeline-expand" class="cal-btn" data-cal-action="expandir-calendario" aria-expanded="false" aria-controls="cal-timeline-scroll" title="Expandir calendário">⛶ Expandir</button></div></header>
+      <header class="cal-timeline-head"><div><h4 id="cal-timeline-title">Calendário de calibrações</h4><small>Histórico por equipamento · ordem alfabética</small></div><div class="cal-timeline-controls"><span class="cal-timeline-legend"><span><i class="cal-legend-start"></i>Calibração</span><span><i class="cal-legend-end"></i>Vencimento</span><span id="cal-timeline-envios" hidden><i class="cal-legend-envio" aria-hidden="true"></i>Envio sugerido</span><span id="cal-timeline-lotes" hidden><i class="cal-legend-lote" aria-hidden="true"></i>Envio em lote</span></span><div class="cal-timeline-navigation" aria-label="Navegação por mês"><button type="button" class="cal-btn" id="cal-timeline-prev" aria-label="Mês anterior">‹</button><button type="button" class="cal-btn" id="cal-timeline-today">Hoje</button><button type="button" class="cal-btn" id="cal-timeline-next" aria-label="Próximo mês">›</button></div><button type="button" class="cal-btn" data-cal-action="imprimir-calendario" title="Imprimir ou salvar calendário em PDF">Imprimir / PDF</button><button type="button" id="cal-timeline-expand" class="cal-btn" data-cal-action="expandir-calendario" aria-expanded="false" aria-controls="cal-timeline-scroll" title="Expandir calendário">⛶ Expandir</button></div></header>
       <div id="cal-timeline-scroll" class="cal-timeline-scroll"><div id="cal-timeline-chart" class="cal-timeline-chart" aria-label="Períodos mensais de calibração dos equipamentos"></div></div>
     </section>
+    <aside id="cal-timeline-tooltip" class="cal-timeline-tooltip" role="tooltip" hidden></aside>
     <footer class="cal-foot">As datas da planilha são registros de controle. Os certificados PDF são anexados separadamente.</footer>
 
     <dialog id="cal-equip-dialog" class="cal-dialog" aria-labelledby="cal-equip-title"><form id="cal-equip-form"><header><div><small>Cadastro</small><h3 id="cal-equip-title">Novo equipamento</h3></div><button type="button" data-cal-close class="cal-btn" aria-label="Fechar">×</button></header><input type="hidden" name="id"><div class="cal-form-grid">
@@ -184,7 +185,7 @@
   </section>
 
 
-  <dialog id="painelCadastroDialog" class="painel-dialog" aria-labelledby="painelCadastroTitulo"><header class="painel-dialog-head"><div><small>REGISTRO DO PAINEL</small><h3 id="painelCadastroTitulo">Novo painel</h3></div><button type="button" class="ferramenta-btn ferramenta-btn-ghost" data-painel-close="painelCadastroDialog" aria-label="Fechar cadastro">×</button></header>    <form id="formPainelEletrico" class="painel-form" autocomplete="off">
+  <dialog id="painelCadastroDialog" data-ferramentas-recurso="tool.paineis" class="painel-dialog" aria-labelledby="painelCadastroTitulo"><header class="painel-dialog-head"><div><small>REGISTRO DO PAINEL</small><h3 id="painelCadastroTitulo">Novo painel</h3></div><button type="button" class="ferramenta-btn ferramenta-btn-ghost" data-painel-close="painelCadastroDialog" aria-label="Fechar cadastro">×</button></header>    <form id="formPainelEletrico" class="painel-form" autocomplete="off">
       <input type="hidden" id="painelEditId">
 
       <label class="numdoc-field painel-field-large painel-field-main">
@@ -276,7 +277,7 @@
         </button>
       </div>
     </form><footer class="painel-dialog-bottom"><button type="button" id="btnLimparPainel" class="ferramenta-btn ferramenta-btn-ghost">Limpar campos</button></footer></dialog>
-  <dialog id="painelDiagramasDialog" class="painel-dialog painel-diagramas-dialog" aria-labelledby="painelDiagramasTitulo"><header class="painel-dialog-head"><div><small>DOCUMENTAÇÃO DO PAINEL</small><h3 id="painelDiagramasTitulo">Diagramas elétricos</h3><p id="painelDiagramasIdentificacao"></p></div><button type="button" class="ferramenta-btn ferramenta-btn-ghost" data-painel-close="painelDiagramasDialog" aria-label="Fechar diagramas">×</button></header><div class="painel-dialog-content"><form id="painelDiagramaForm" class="painel-pdf-upload"><label>Diagrama elétrico em PDF<input id="painelDiagramaArquivo" type="file" accept="application/pdf,.pdf" required><small>Até 20 MB. O cliente acessa somente o PDF pelo link público.</small></label><button type="submit" class="ferramenta-btn ferramenta-btn-primary">Anexar PDF</button></form><p id="painelDiagramasStatus" role="status"></p><div id="painelDiagramasLista"></div><section id="painelDiagramaCompartilhar" class="painel-diagrama-share" hidden><h4>Compartilhar diagrama</h4><p>Quem tiver o link poderá visualizar este documento sem login.</p><img id="painelDiagramaQr" width="180" height="180" alt="QR Code do diagrama"><small id="painelDiagramaQrStatus" role="status"></small><a id="painelDiagramaLink" target="_blank" rel="noopener noreferrer"></a><button type="button" id="painelDiagramaCopiar" class="ferramenta-btn ferramenta-btn-ghost">Copiar link</button></section></div></dialog>
+  <dialog id="painelDiagramasDialog" data-ferramentas-recurso="tool.paineis" class="painel-dialog painel-diagramas-dialog" aria-labelledby="painelDiagramasTitulo"><header class="painel-dialog-head"><div><small>DOCUMENTAÇÃO DO PAINEL</small><h3 id="painelDiagramasTitulo">Diagramas elétricos</h3><p id="painelDiagramasIdentificacao"></p></div><button type="button" class="ferramenta-btn ferramenta-btn-ghost" data-painel-close="painelDiagramasDialog" aria-label="Fechar diagramas">×</button></header><div class="painel-dialog-content"><form id="painelDiagramaForm" class="painel-pdf-upload"><label>Diagrama elétrico em PDF<input id="painelDiagramaArquivo" type="file" data-ferramentas-acao="editar" data-ferramentas-campo accept="application/pdf,.pdf" required><small>Até 20 MB. O cliente acessa somente o PDF pelo link público.</small></label><button type="submit" class="ferramenta-btn ferramenta-btn-primary" data-ferramentas-acao="editar">Anexar PDF</button></form><p id="painelDiagramasStatus" role="status"></p><div id="painelDiagramasLista"></div><section id="painelDiagramaCompartilhar" class="painel-diagrama-share" hidden><h4>Compartilhar diagrama</h4><p>Quem tiver o link poderá visualizar este documento sem login.</p><img id="painelDiagramaQr" width="180" height="180" alt="QR Code do diagrama"><small id="painelDiagramaQrStatus" role="status"></small><a id="painelDiagramaLink" target="_blank" rel="noopener noreferrer"></a><button type="button" id="painelDiagramaCopiar" class="ferramenta-btn ferramenta-btn-ghost">Copiar link</button></section></div></dialog>
   <div id="painelQrModal" class="painel-qr-modal" aria-hidden="true">
     <div class="painel-qr-card" role="dialog" aria-modal="true" aria-labelledby="painelQrTitulo">
       <button type="button" id="painelQrFechar" class="numdoc-icon-btn painel-qr-close" title="Fechar">
@@ -290,7 +291,7 @@
     </div>
   </div>
 
-  <div id="painelGaleriaModal" class="painel-gallery-modal" aria-hidden="true">
+  <div id="painelGaleriaModal" data-ferramentas-recurso="tool.paineis" class="painel-gallery-modal" aria-hidden="true">
     <div class="painel-gallery-card" role="dialog" aria-modal="true" aria-labelledby="painelGaleriaTitulo">
       <div class="painel-gallery-head">
         <div>
@@ -318,7 +319,7 @@
           <a id="painelGaleriaAbrir" class="numdoc-icon-btn" href="#" target="_blank" rel="noopener" title="Abrir imagem em nova aba">
             <i class="fa-solid fa-up-right-from-square"></i>
           </a>
-          <button type="button" id="painelGaleriaExcluir" class="numdoc-icon-btn delete" title="Excluir imagem">
+          <button type="button" id="painelGaleriaExcluir" data-ferramentas-acao="excluir" class="numdoc-icon-btn delete" title="Excluir imagem">
             <i class="fa-solid fa-trash"></i>
           </button>
         </div>

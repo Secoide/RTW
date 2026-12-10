@@ -1,1 +1,1 @@
-export const VERSAO_SISTEMA = "2.3.2";
+export const VERSAO_SISTEMA = "2.3.3";

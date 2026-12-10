@@ -31,7 +31,7 @@
                         <i class="fa-solid fa-circle-exclamation"></i>
                         <span class="menu-text">Status</span>
                     </a>
-                    <a class="bt_menu" data-target=".painel_complementos" data-roles="99">
+                    <a class="bt_menu" data-target=".painel_complementos" data-programacao-acao="visualizar">
                         <i class="fa-solid fa-puzzle-piece"></i>
                         <span class="menu-text">Complementos</span>
                     </a>
@@ -39,7 +39,7 @@
                         <i class="fa-solid fa-boxes-stacked"></i>
                         <span class="menu-text">Materiais</span>
                     </a>
-                    <a class="bt_menu" data-target=".painel_anexos_os" data-roles="99">
+                    <a class="bt_menu" data-target=".painel_anexos_os" data-programacao-acao="visualizar">
                         <i class="fa-solid fa-folder-open"></i>
                         <span class="menu-text">Anexos</span>
                     </a>
@@ -162,9 +162,9 @@
                                         </div>
                                     </div>
                                     <div class="p_acoes p_padrao">
-                                        <input id="bt_cadOS" class="bt_teste glass" type="submit" name="cadOS"
+                                        <input id="bt_cadOS" data-programacao-acao="adicionar" class="bt_teste glass" type="submit" name="cadOS"
                                             value="Cadastrar">
-                                        <input id="bt_editOS" class="bt_teste glass" type="submit" name="editOS"
+                                        <input id="bt_editOS" data-programacao-acao="editar" class="bt_teste glass" type="submit" name="editOS"
                                             value="Salvar" style="display: none;">
                                         <input id="bt_fechar_form_OS" class="bt_teste glass" type="reset"
                                             value="Cancelar">
@@ -177,7 +177,7 @@
                         <p>Status</p>
                         <form id="formStatusOS" method="POST">
                             <div class="linha_Setor linha_padrao">
-                                <select id="statusOS" class="cbx_teste glass info_padrao opcoes input_obrigatorio"
+                                <select id="statusOS" data-programacao-acao="editar" data-programacao-campo class="cbx_teste glass info_padrao opcoes input_obrigatorio"
                                     name="statusOS" required="required">
                                     <option value="" disabled selected hidden>Selecione o Status Atual da OS...</option>
                                     <option value="0">Sem responsavel</option>
@@ -191,7 +191,7 @@
                             </div>
                             <input type="hidden" name="idOS_status" id="idOS_status">
                             <div class="p_acoes linha_padrao">
-                                <input id="bt_editStatusOS" class="bt_teste glass" type="submit" name="editStatusOS"
+                                <input id="bt_editStatusOS" data-programacao-acao="editar" class="bt_teste glass" type="submit" name="editStatusOS"
                                     value="Salvar">
                             </div>
                         </form>
@@ -204,14 +204,14 @@
                                 <div class="os-complementos-grid os-complementos-dados">
                                     <label class="os-complemento-field">
                                         <span>Categoria</span>
-                                        <select id="osComplementoCategoriaServico" class="cbx_teste glass opcoes">
+                                        <select id="osComplementoCategoriaServico" class="cbx_teste glass opcoes" data-programacao-acao="editar" data-programacao-campo>
                                             <option value="">Selecione...</option>
                                         </select>
                                     </label>
 
                                     <label class="os-complemento-field">
                                         <span>Serviço</span>
-                                        <select id="osComplementoTipoServico" class="cbx_teste glass opcoes">
+                                        <select id="osComplementoTipoServico" class="cbx_teste glass opcoes" data-programacao-acao="editar" data-programacao-campo>
 
                                             <option value="">Selecione...</option>
 
@@ -410,7 +410,7 @@
                                         </select>
                                     </label>
 
-                                    <button type="button" id="btnAdicionarServicoOS" class="bt_teste glass">
+                                    <button type="button" id="btnAdicionarServicoOS" data-programacao-acao="editar" class="bt_teste glass">
                                         <i class="fa-solid fa-plus"></i>
                                         Adicionar serviço
                                     </button>
@@ -423,11 +423,11 @@
                                 <div class="os-complementos-grid os-complementos-restante">
                                     <label class="os-complemento-field os-complemento-obs">
                                         <span>Observação complementar</span>
-                                        <input id="osComplementoObs" class="tbx_teste glass" type="text"
+                                        <input id="osComplementoObs" class="tbx_teste glass" type="text" data-programacao-acao="editar" data-programacao-campo
                                             placeholder="Detalhes rápidos para consulta futura">
                                     </label>
 
-                                    <button type="button" id="btnSalvarComplementosOS" class="bt_teste glass">
+                                    <button type="button" id="btnSalvarComplementosOS" data-programacao-acao="editar" class="bt_teste glass">
                                         <i class="fa-solid fa-floppy-disk"></i>
                                         Salvar dados
                                     </button>
@@ -435,12 +435,12 @@
 
                                 <div class="os-complementos-checks">
                                     <label class="os-complemento-check">
-                                        <input id="osComplementoPTA" type="checkbox">
+                                        <input id="osComplementoPTA" type="checkbox" data-programacao-acao="editar" data-programacao-campo>
                                         <span>Terá PTA</span>
                                     </label>
 
                                     <label class="os-complemento-check os-complemento-check-painel">
-                                        <input id="osComplementoPainelPrevisto" type="checkbox">
+                                        <input id="osComplementoPainelPrevisto" type="checkbox" data-programacao-acao="editar" data-programacao-campo>
                                         <span>Terá painel para montar/instalar</span>
                                     </label>
                                 </div>
@@ -449,12 +449,12 @@
                             <div class="os-complementos-grid os-complementos-paineis" id="osComplementosPaineisBox">
                                 <label class="os-complemento-field">
                                     <span>Painel elétrico vinculado</span>
-                                    <select id="osComplementoPainel" class="cbx_teste glass opcoes">
+                                    <select id="osComplementoPainel" class="cbx_teste glass opcoes" data-programacao-acao="adicionar" data-programacao-campo>
                                         <option value="">Carregando painéis...</option>
                                     </select>
                                 </label>
 
-                                <button type="button" id="btnVincularPainelOS" class="bt_teste glass">
+                                <button type="button" id="btnVincularPainelOS" data-programacao-acao="adicionar" class="bt_teste glass">
                                     <i class="fa-solid fa-link"></i>
                                     Vincular
                                 </button>
@@ -483,7 +483,7 @@
                                 <p>Anexos da OS</p>
                                 <span>Documentos PDF vinculados diretamente a esta ordem de serviço.</span>
                             </div>
-                            <button type="button" id="btnAbrirAnexoOS" class="bt_teste">
+                            <button type="button" id="btnAbrirAnexoOS" data-programacao-acao="adicionar" class="bt_teste">
                                 <i class="fa-solid fa-file-circle-plus"></i>
                                 Anexar PDF
                             </button>
@@ -1145,7 +1145,7 @@
         $lista.html(servicosComplementaresOS.map((servico, index) => `
             <div class="os-servico-card">
                 <span>${escapeOSComplemento(servico)}</span>
-                <button type="button" data-index="${index}" title="Remover serviço">
+                <button type="button" data-index="${index}" data-programacao-acao="editar" title="Remover serviço">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -1186,7 +1186,7 @@
         $select.html('<option value="">Carregando painéis...</option>');
 
         try {
-            const paineis = await $.getJSON('/api/paineis-eletricos');
+            const paineis = await $.getJSON('/api/paineis-eletricos/selecao-os');
             $select.html('<option value="">Selecione o painel...</option>');
 
             paineis.forEach(painel => {
@@ -1389,7 +1389,7 @@
                     <button type="button" data-action="visualizar-anexo-os" title="Visualizar PDF">
                         <i class="fa-solid fa-eye"></i>
                     </button>
-                    <button type="button" data-action="remover-anexo-os" title="Remover anexo">
+                    <button type="button" data-action="remover-anexo-os" data-programacao-acao="excluir" title="Remover anexo">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </div>
@@ -1446,7 +1446,7 @@
                             </div>
 
                             <div class="modal-anexo-footer">
-                                <input id="btSalvarAnexoOS" class="bt_teste btn btn-primary" type="submit" value="Anexar PDF">
+                                <input id="btSalvarAnexoOS" data-programacao-acao="adicionar" class="bt_teste btn btn-primary" type="submit" value="Anexar PDF">
                                 <input type="reset" data-action="fechar-modal-anexo-os" value="Cancelar">
                             </div>
                         </form>
@@ -1535,7 +1535,7 @@
                     <span>${escapeOSComplemento(painel.atuacao_painel || 'Sem atuação informada')}</span>
                     <small>${escapeOSComplemento(painel.tensao || '-')} • ${escapeOSComplemento(painel.dimensoes || '-')}</small>
                 </div>
-                <button type="button" class="os-painel-remove" data-action="remover-painel-os" title="Remover vínculo">
+                <button type="button" class="os-painel-remove" data-action="remover-painel-os" data-programacao-acao="excluir" title="Remover vínculo">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>

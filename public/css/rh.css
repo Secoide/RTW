@@ -344,6 +344,7 @@
   border: 1px solid rgba(239, 218, 56, 0.32);
   background: linear-gradient(90deg, #ee7722, #efda38);
   color: #181818;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 650;
   padding: 0 11px;
@@ -351,7 +352,7 @@
   transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 
-#rh .painelAcoes .popup-option-menu:hover {
+#rh .painelAcoes .popup-option-menu:not([aria-disabled="true"]):hover {
   color: #181818;
   background: linear-gradient(90deg, #efda38, #ee7722);
   transform: translateY(-1px);

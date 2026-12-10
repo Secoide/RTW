@@ -4,10 +4,10 @@
             <div class="painelSubMenu">
                 <div class="painelAcoes">
                     <div class="bt_submenu">
-                        <div id="popup-novocolaborador" class="popup-option-menu bt_form_cad_colab" data-type="novocolaborador"
-                            data-roles="4,6,7,99" title="Novo colaborador">
+                        <button type="button" id="popup-novocolaborador" class="popup-option-menu bt_form_cad_colab" data-type="novocolaborador"
+                            data-rh-acao="cadastrarColaborador" title="Novo colaborador">
                             <i class="fa-solid fa-user-plus"></i> Novo colaborador
-                        </div>
+                        </button>
                     </div>
                     <div id="bt_atualizarRH" class="bt_submenu">
                         <button type="button" class="programacao-top-btn bt_atualizar" title="Atualizar tabela">
@@ -16,7 +16,7 @@
                         </button>
                     </div>
                     <div class="bt_submenu">
-                        <button type="button" id="btnExportarRHPDF" class="programacao-top-btn" title="Exportar resumo dos colaboradores em PDF">
+                        <button type="button" id="btnExportarRHPDF" class="programacao-top-btn" data-rh-acao="exportarResumo" title="Exportar resumo dos colaboradores em PDF">
                             <i class="fa-solid fa-file-pdf"></i>
                             <span>PDF</span>
                         </button>

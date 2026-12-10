@@ -80,6 +80,14 @@
                 </button>
             </div>
             <div class="bt_submenu material-lista-opcoes">
+                <label id="filtroAtendidosMaterial" class="material-toggle-atendidos" title="Oculta materiais com toda a quantidade separada" hidden>
+                    <input type="checkbox" id="chkOcultarAtendidos" aria-controls="tableMaterial" checked disabled>
+                    Ocultar separados
+                </label>
+                <label id="filtroCompradosMaterial" class="material-toggle-atendidos" title="Oculta materiais totalmente atendidos com compra" hidden>
+                    <input type="checkbox" id="chkOcultarComprados" aria-controls="tableMaterial" disabled>
+                    Ocultar comprados
+                </label>
                 <label class="material-toggle-imagens">
                     <input type="checkbox" id="chkMostrarImagemMaterial">
                     Mostrar imagens
@@ -114,6 +122,7 @@
                         <th>Preço</th>
                         <th>Total R$</th>
                         <th>OC</th>
+                        <th class="col-conferencia" scope="col">Conferência</th>
                         <th class="col-acoes">Ações</th>
                     </tr>
                 </thead>

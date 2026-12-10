@@ -1,4 +1,5 @@
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
+import { carregarPermissoesDinamicas, podeAcaoRH } from "../../state/role.js";
 
 import {
   preencherCbxColaborador,
@@ -7,6 +8,8 @@ import {
 
 
 async function open_form_AnexarEPI(idColab, idEPI) {
+    await carregarPermissoesDinamicas();
+    if (!podeAcaoRH('anexarEPI')) return;
     const $wrap = $('#form_anexarEPI');
 
     try {

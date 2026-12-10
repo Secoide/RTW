@@ -193,14 +193,21 @@ async function listarColaboradoresPorData(dataDia) {
 // Atualizar dados profissional
 async function atualizarProfissionalColab(id, data, usuario = {}) {
   if (!id) throw new Error('ID do colaborador é obrigatório');
-  if (!data.setor || !data.cargo) throw new Error('Setor e Cargo são obrigatórios');
+  if (!String(data.setor ?? '').trim() || !String(data.cargo ?? '').trim()) {
+    throw new Error('Setor e Cargo são obrigatórios');
+  }
+  const setor = Number(data.setor);
+  const cargo = Number(data.cargo);
+  if (!Number.isSafeInteger(setor) || setor < 0 || !Number.isSafeInteger(cargo) || cargo <= 0) {
+    throw new Error('Selecione um setor e um cargo válidos.');
+  }
   const atualizado = await ColabModel.updateProfissionalColab(id, {
-    setor: data.setor,
-    cargo: data.cargo,
+    setor,
+    cargo,
     vehicles_selected: data.vehicles_selected,
     empresacontrato: data.empresacontrato,
     data_experiencia: data.data_experiencia || null
-  });
+  }, usuario);
 
   if (!atualizado) {
     throw new Error('Colaborador não encontrado para atualização');
@@ -527,12 +534,8 @@ async function solicitarFaltaIndevida({ data, idColab, solicitadoPor }) {
   });
 }
 
-async function excluirFaltaPendente(idInterrupcao, { id, role }) {
-  return AprovacoesModel.excluirFaltaPendente({
-    idInterrupcao,
-    aprovadorId: id,
-    aprovadorRole: role
-  });
+async function excluirFaltaPendente(idInterrupcao) {
+  return AprovacoesModel.excluirFaltaPendente(idInterrupcao);
 }
 
 // Buscar hitorico atestar
@@ -637,12 +640,13 @@ async function getConquistasColaborador(
 
 }
 
-async function removerConquista(idColaborador, tipo) {
+async function removerConquista(idColaborador, tipo, competencia) {
 
   return await ColabModel
     .removerConquista(
       idColaborador,
-      tipo
+      tipo,
+      competencia
     );
 
 }

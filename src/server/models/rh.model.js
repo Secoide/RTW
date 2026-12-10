@@ -1,8 +1,10 @@
 
 const connection = require('../config/db');
+const { garantirColunaSetorColaborador, setorColaboradorSQL } = require('./colaborador-setor.model');
 
 // Listar todos
 async function getListaGeralRH() {
+    await garantirColunaSetorColaborador();
     const [rows] = await connection.query(
         `-- Colaboradores (RH) + exames + status de EPI (status somente setores 1)
         WITH dem AS (
@@ -92,7 +94,7 @@ async function getListaGeralRH() {
         LEFT JOIN ult_epi u
                 ON u.idFuncionario = f.id
                 AND u.idepi = e.id
-        WHERE c.idsetor IN (1)   -- << corrigido para 1
+        WHERE ${setorColaboradorSQL} = 1
         GROUP BY f.id
         )
 
@@ -140,7 +142,7 @@ async function getListaGeralRH() {
         LEFT JOIN tb_cargos c 
             ON f.cargo = c.id 
         LEFT JOIN tb_setores nv 
-            ON c.idsetor = nv.id_catnvl
+            ON ${setorColaboradorSQL} = nv.id_catnvl
         LEFT JOIN fi_atual fi 
             ON fi.id_func = f.id
         LEFT JOIN dem d

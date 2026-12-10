@@ -1,5 +1,6 @@
 const connection = require('../config/db');
 const FeriadosModel = require('./feriados.model');
+const { cargoVinculadoAoSetorSQL, garantirColunaSetorColaborador, setorColaboradorSQL } = require('./colaborador-setor.model');
 
 let enderecoColumnReadyPromise = null;
 let enderecoColumnAvailable = null;
@@ -95,6 +96,7 @@ async function getColaboradores() {
 
 // Buscar por ID
 async function getColaboradorById(id) {
+  await garantirColunaSetorColaborador();
   const [rows] = await connection.query(
     `    SELECT f.id,
        f.nome,
@@ -106,7 +108,7 @@ async function getColaboradorById(id) {
        f.sobre,
        c.id          AS cargo,
        c.cargo       AS nomeCargo,
-       c.idsetor  AS setor,
+       nv.id_catnvl AS setor,
        nv.categoria AS nomeSetor,
        f.empresaContrato,
        f.cpf,
@@ -124,7 +126,7 @@ async function getColaboradorById(id) {
             LEFT JOIN tb_cargos c
                   ON f.cargo = c.id
             LEFT JOIN tb_setores nv
-                  ON c.idsetor = nv.id_catnvl
+                  ON ${setorColaboradorSQL} = nv.id_catnvl
             LEFT JOIN tb_func_interrupto fi
                   ON f.id = fi.id_func
                   AND CURRENT_DATE BETWEEN fi.datainicio AND fi.datafinal
@@ -254,22 +256,46 @@ async function updateColaborador(id, data) {
 }
 
 // Atualizar
-async function updateProfissionalColab(idColaboradorPro, data) {
-  const sql = `
-    UPDATE funcionarios SET
-        cargo = ?, cnh = ?, empresaContrato = ?, data_experiencia = ?
-        WHERE id = ?
-  `;
-
-  const [result] = await connection.query(sql, [
+async function updateProfissionalColab(idColaboradorPro, data, usuario) {
+  await garantirColunaSetorColaborador();
+  const restringirNivel = usuario?.id && Number(usuario.id) !== 999 && Number(usuario.role) !== 99;
+  const restricao = restringirNivel ? `
+    AND (f.cargo = c.id OR GREATEST(COALESCE(c.nivel_acesso, 0), COALESCE(sb.nivel_acesso, 0)) <= LEAST(?, 98))
+    AND (f.id <> ? OR (f.cargo = c.id AND COALESCE(f.idsetor, NULLIF(c.idsetor, 0)) = s.id_catnvl))` : '';
+  const parametrosNivel = restringirNivel ? [Number(usuario.role) || 0, Number(usuario.id)] : [];
+  const [result] = await connection.execute(`
+    UPDATE funcionarios f
+    JOIN tb_cargos c ON c.id = ?
+    JOIN tb_setores s ON s.id_catnvl = ?
+    LEFT JOIN tb_setores sb ON sb.id_catnvl = c.idsetor
+    SET f.cargo = c.id, f.idsetor = s.id_catnvl, f.cnh = ?,
+        f.empresaContrato = ?, f.data_experiencia = ?
+    WHERE f.id = ? AND ${cargoVinculadoAoSetorSQL}${restricao}
+  `, [
     data.cargo,
-    data.vehicles_selected,
-    data.empresacontrato,
+    data.setor,
+    data.vehicles_selected ?? null,
+    data.empresacontrato ?? null,
     data.data_experiencia || null,
-    idColaboradorPro
+    idColaboradorPro,
+    ...parametrosNivel
   ]);
 
-  return result.affectedRows > 0;
+  if (result.affectedRows) return true;
+  const [rows] = await connection.execute('SELECT id FROM funcionarios WHERE id = ?', [idColaboradorPro]);
+  if (!rows.length) return false;
+  if (restringirNivel) {
+    const [[vinculo]] = await connection.execute(`
+      SELECT c.id FROM tb_cargos c JOIN tb_setores s ON s.id_catnvl = ?
+      WHERE c.id = ? AND ${cargoVinculadoAoSetorSQL}
+    `, [data.setor, data.cargo]);
+    if (vinculo) {
+      const erro = new Error('Você não pode mudar seu próprio setor ou cargo, nem atribuir um cargo com nível acima do seu.');
+      erro.status = 403;
+      throw erro;
+    }
+  }
+  throw new Error('Selecione um cargo vinculado ao setor escolhido.');
 }
 
 // Deletar
@@ -1718,7 +1744,14 @@ async function getConquistasColaborador(idColaborador) {
   return rows;
 }
 
-async function removerConquista(idColaborador, tipo) {
+async function removerConquista(idColaborador, tipo, competencia) {
+  if (tipo === 'DESTAQUE_MES' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia || '')) {
+    throw new Error('Informe o mês e ano da medalha que deseja remover.');
+  }
+  if (tipo === 'CIPA' && !/^\d{4}$/.test(competencia || '')) {
+    throw new Error('Informe o ano da medalha CIPA que deseja remover.');
+  }
+  const formato = tipo === 'CIPA' ? '%Y' : '%Y-%m';
 
   const sql = `
 
@@ -1727,6 +1760,7 @@ async function removerConquista(idColaborador, tipo) {
     WHERE id_colaborador = ?
       AND tipo = ?
       AND ativo = 1
+      AND (? NOT IN ('DESTAQUE_MES', 'CIPA') OR DATE_FORMAT(data_conquista, '${formato}') = ?)
 
   `;
 
@@ -1735,7 +1769,9 @@ async function removerConquista(idColaborador, tipo) {
       sql,
       [
         idColaborador,
-        tipo
+        tipo,
+        tipo,
+        competencia || null
       ]
     );
 
@@ -1746,6 +1782,7 @@ async function removerConquista(idColaborador, tipo) {
 async function addConquista(
   dados
 ) {
+  const formato = dados.tipo === 'CIPA' ? '%Y' : '%Y-%m';
 
   const sql = `
 
@@ -1762,6 +1799,7 @@ async function addConquista(
       WHERE id_colaborador = ?
         AND tipo = ?
         AND ativo = 1
+        AND (? NOT IN ('DESTAQUE_MES', 'CIPA') OR DATE_FORMAT(data_conquista, '${formato}') = DATE_FORMAT(COALESCE(?, NOW()), '${formato}'))
       LIMIT 1
     )
 
@@ -1782,7 +1820,9 @@ async function addConquista(
 
         dados.id_colaborador,
 
-        dados.tipo
+        dados.tipo,
+        dados.tipo,
+        dados.data_conquista || null
 
       ]
 

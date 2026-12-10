@@ -43,6 +43,7 @@ export function criarLinhaNova() {
       <td>-</td>
       <td>-</td>
       <td class="col-oc"><span class="material-oc-vazio">-</span></td>
+      <td class="col-conferencia"></td>
 
       <td class="col-acoes">
         <button class="save" title="Salvar">

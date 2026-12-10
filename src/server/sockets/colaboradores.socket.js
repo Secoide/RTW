@@ -6,6 +6,8 @@ const WebSocket = require("ws");
 const connection = require("../config/db");
 const ColaboradoresService = require("../services/colaboradores.service");
 const NotificacoesModel = require("../models/notificacoes.model");
+const PermissoesModel = require("../models/permissoes.model");
+const { podeAcaoProgramacao } = require("../services/programacao-permissoes.service");
 const { emitirStatusProgDia, criarMensagemStatusDia } = require("./status-dia-socket.js");
 
 // ======================================================
@@ -25,7 +27,19 @@ function initColaboradoresSocket(wss) {
         return;
       }
 
-      if (!ACAO_COLABORADORES.has(data.acao)) return;
+      if (!data || !Object.hasOwn(PERMISSAO_POR_ACAO, data.acao)) return;
+
+      // 🔐 Confere a permissão de quem está logado antes de mexer na programação
+      if (!(await podeExecutarAcao(ws, data.acao))) {
+        ws.send(JSON.stringify({
+          acao: "erro",
+          mensagem: "Você não tem permissão para alterar a programação.",
+          requestId: data.requestId || null,
+          codigo: "SEM_PERMISSAO",
+          precisaSincronizar: true
+        }));
+        return;
+      }
 
       switch (data.acao) {
         // ======================================================
@@ -82,15 +96,34 @@ function initColaboradoresSocket(wss) {
   });
 }
 
-const ACAO_COLABORADORES = new Set([
-  "alocar_colaborador",
-  "remover_colaborador",
-  "confirmar_alocacao",
-  "excluir_colaboradorEmOS",
-  "atualizar_prioridade_os",
-  "transferir_colaboradores",
-  "mudar_statusProgDia"
-]);
+const PERMISSAO_POR_ACAO = {
+  alocar_colaborador: 'editar',
+  remover_colaborador: 'editar',
+  confirmar_alocacao: 'editar',
+  excluir_colaboradorEmOS: 'excluir',
+  atualizar_prioridade_os: 'editar',
+  transferir_colaboradores: 'editar',
+  mudar_statusProgDia: 'finalizarDia'
+};
+
+// ======================================================
+// 🔐 PERMISSÕES (espelham as regras da tela de programação)
+// ======================================================
+async function podeExecutarAcao(ws, acao) {
+  const sessao = ws.sessao;
+  if (!sessao?.id) return false;
+  const usuario = { id: sessao.id, role: sessao.nivel };
+  const permissao = PERMISSAO_POR_ACAO[acao];
+  if (podeAcaoProgramacao(usuario, {}, permissao)) return true;
+
+  try {
+    const permissoes = await PermissoesModel.listarMinhasPermissoes(usuario.id);
+    return podeAcaoProgramacao(usuario, permissoes, permissao);
+  } catch (err) {
+    console.error("Erro ao carregar permissões do socket:", err.message);
+    return false;
+  }
+}
 
 // ======================================================
 // 🧩 HANDLERS

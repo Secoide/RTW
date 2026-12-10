@@ -2,6 +2,7 @@
 import { initOSForm } from "../forms/handle-os-submit.js";
 import { getDadosOS } from "../../services/api/os-service.js";
 import { formatDateToInput } from "../../utils/formatters/date-format.js";
+import { aplicarPermissoes, carregarPermissoesDinamicas, podeAcaoProgramacao } from "../../state/role.js";
 import {
   preencherCbxCidade,
   preencherCbxSupervisor,
@@ -9,10 +10,22 @@ import {
   preencherCbxResponsavel
 } from "../forms/populate-combobox.js";
 
-function carregarFormularioOS() {
+function carregarFormularioOS({ origem = 'programacao', acao = 'editar' } = {}) {
   return new Promise((resolve, reject) => {
     $("#form_cadOS").empty().load("../html/forms/cadastro_os.html", function (response, status, xhr) {
       if (status === "success") {
+        const $wrap = $(this);
+        const $form = $wrap.find('#formOS').attr('data-origem-os', origem);
+        const novo = acao === 'adicionar';
+        $form.find('#bt_cadOS').toggle(novo).prop('disabled', !novo);
+        $form.find('#bt_editOS').toggle(!novo).prop('disabled', novo);
+        if (origem === 'programacao') {
+          $form.find('input:not([type=submit],[type=reset],[type=button],[type=hidden]), select, textarea')
+            .attr({ 'data-programacao-acao': acao, 'data-programacao-campo': '' });
+        } else {
+          $form.find('#bt_cadOS').removeAttr('data-programacao-acao');
+        }
+        aplicarPermissoes(this);
         initOSForm();
         initCombosOS();
         resolve();
@@ -65,9 +78,13 @@ async function prepararCombosOS(dados = null) {
   $("#selectSupervisor").trigger("change");
 }
 
-export async function abrirNovaOS() {
+export async function abrirNovaOS(origem = 'programacao') {
   try {
-    await carregarFormularioOS();
+    if (origem === 'programacao') {
+      await carregarPermissoesDinamicas();
+      if (!podeAcaoProgramacao('adicionar')) return;
+    }
+    await carregarFormularioOS({ origem, acao: 'adicionar' });
     await prepararCombosOS();
   } catch (err) {
     console.error(err);
@@ -77,7 +94,7 @@ export async function abrirNovaOS() {
 
 export function initAbrirOSClick() {
   $(document).off(".abrirOS");
-  $(document).on("click.abrirOS", "#bt_abrir_NovaOS", abrirNovaOS);
+  $(document).on("click.abrirOS", "#bt_abrir_NovaOS", () => abrirNovaOS());
 
   $(document).on("click.abrirOS", ".lbl_OS", async function () {
     const idOS = $(this).text().trim();
@@ -153,6 +170,8 @@ export async function get_carregarDadosOS(idOS) {
   }
 
   try {
+    await carregarPermissoesDinamicas();
+    if (!podeAcaoProgramacao('visualizar')) return;
     const res = await getDadosOS(idOS);
 
     if (!res.sucesso) {
@@ -162,9 +181,7 @@ export async function get_carregarDadosOS(idOS) {
 
     await carregarFormularioOS();
 
-    $("#bt_editOS").show();
     $("#bt_analisarGraficoOS").show();
-    $("#bt_cadOS").hide();
 
     const dados = res.dados;
     $("#idOS").val(dados.id_OSs);

@@ -18,10 +18,17 @@ import { calcularValorRS } from "../../utils/material.utils.js";
 import { aplicarFiltros } from "../../services/filter/material.filter.js";
 import { renderTabela } from "../../utils/dom/material-render.js";
 import { atualizarResumo } from "../../utils/dom/material-resumo.js";
+import { renderKanbanMateriais } from "../../utils/dom/material-kanban.render.js";
 import { exportarListaMaterialJSON, importarListaMaterialJSON, lerListaMaterialJSON } from "../../utils/material/lista-material-arquivo.js";
+import { baixarPlanilhaMateriais } from "../../utils/material/lista-material-excel.js";
 
 export function initMaterialClicks() {
   let radarCotacaoItens = new Map();
+  let radarCotacaoDados = null;
+  let radarFiltro = "todos";
+  let radarBusca = "";
+  let radarOrdem = "score";
+  let radarSelecionado = null;
   let modoSelecaoCotacao = false;
   let itensSelecionadosCotacao = new Set();
   let listaImportada = null;
@@ -139,10 +146,11 @@ export function initMaterialClicks() {
     .on("click.materialExcluirLista", ".material-lista-excluir", async function (e) {
       e.stopPropagation();
       const id = $(this).data("id");
+      const lista = state.listasOS.find(item => Number(item.id) === Number(id));
 
       const confirmado = await confirmarAcaoMaterial({
-        titulo: "Excluir lista de materiais",
-        mensagem: "Esta lista será removida se não possuir materiais vinculados.",
+        titulo: lista?.titulo ? `Excluir ${lista.titulo}?` : "Excluir lista de materiais?",
+        mensagem: "A lista, seus itens, cotações, histórico, registros de separação e conferência e notificações serão excluídos permanentemente.",
         tipo: "danger",
         confirmar: "Excluir"
       });
@@ -256,12 +264,41 @@ export function initMaterialClicks() {
     });
 
   $(document).off("click.materialConferirLista", ".material-lista-conferir")
-    .on("click.materialConferirLista", ".material-lista-conferir", function (e) {
+    .on("click.materialConferirLista", ".material-lista-conferir", async function (e) {
       e.stopPropagation();
-      const id = $(this).data("id");
-      sessionStorage.setItem("estoque_conferencia_lista", String(id));
-      document.querySelector('.bt_menuP[data-pagina="/client/pages/estoque.html"]')?.click();
+      if (this.disabled) return;
+      this.disabled = true;
+      const id = this.dataset.id;
+      try {
+        await $.post(`/api/materiais/listas/${encodeURIComponent(id)}/conferencia/solicitar`);
+        await atualizarConferenciaNoKanban();
+      } catch (erro) {
+        alert(erro.responseJSON?.erro || 'Não foi possível atualizar a solicitação de conferência.');
+        this.disabled = false;
+      }
     });
+
+  let consultaConferencia = 0;
+  async function atualizarConferenciaNoKanban() {
+    const quadro = document.getElementById('materialKanbanView');
+    const os = state.osSelecionada;
+    if (!quadro || quadro.hidden || !os || !quadro.querySelector('[data-estagio="finalizado"][data-lista]')) return;
+    const consulta = ++consultaConferencia;
+    const listas = await $.get(`/api/materiais/listas/os/${encodeURIComponent(os)}`);
+    if (consulta !== consultaConferencia || !quadro.isConnected || quadro.hidden || os !== state.osSelecionada) return;
+    const existentes = new Map(state.listasOS.map(lista => [String(lista.id), lista]));
+    const alterada = listas.some(lista => {
+      const anterior = existentes.get(String(lista.id));
+      return anterior && (lista.conferencia_solicitada_em !== anterior.conferencia_solicitada_em ||
+        lista.conferencia_concluida_em !== anterior.conferencia_concluida_em);
+    });
+    if (alterada) {
+      state.listasOS = listas;
+      renderKanbanMateriais(listas, os);
+    }
+  }
+  $(document).off('materiais:fluxo-alterado.materialConferencia')
+    .on('materiais:fluxo-alterado.materialConferencia', () => atualizarConferenciaNoKanban().catch(console.error));
 
   $(document).off("click.materialFecharHistoricoLista", "#btnFecharHistoricoListaMaterial")
     .on("click.materialFecharHistoricoLista", "#btnFecharHistoricoListaMaterial", function () {
@@ -752,6 +789,7 @@ export function initMaterialClicks() {
           .addClass("ativo")
           .prop("hidden", false);
 
+        radarFiltro = "todos"; radarBusca = ""; radarOrdem = "score"; radarSelecionado = null;
         const radar = await montarDadosRadarCotacao();
         renderRadarCotacaoLista(radar);
         $btn.addClass("ativo");
@@ -775,6 +813,33 @@ export function initMaterialClicks() {
   $(document)
     .off("click.materialRadarCotacaoFechar", "#btnFecharRadarCotacao")
     .on("click.materialRadarCotacaoFechar", "#btnFecharRadarCotacao", fecharRadarCotacaoLista);
+
+  $(document).off('keydown.materialRadarFechar').on('keydown.materialRadarFechar', function (event) {
+    if (event.key === 'Escape' && $('#radarCotacaoLista').hasClass('ativo')) {
+      fecharRadarCotacaoLista();
+      $('#btnRadarCotacaoLista').trigger('focus');
+    }
+  });
+
+  $(document).off('click.materialRadarFiltro', '[data-radar-filtro]').on('click.materialRadarFiltro', '[data-radar-filtro]', function () {
+    radarFiltro = this.dataset.radarFiltro;
+    esconderTooltipRadarCotacao();
+    if (radarCotacaoDados) renderRadarCotacaoLista(radarCotacaoDados);
+  });
+  $(document).off('input.materialRadarBusca', '#radarBusca').on('input.materialRadarBusca', '#radarBusca', function () {
+    const posicao = this.selectionStart;
+    radarBusca = this.value;
+    if (radarCotacaoDados) renderRadarCotacaoLista(radarCotacaoDados);
+    const campo = document.getElementById('radarBusca');
+    campo?.focus(); campo?.setSelectionRange(posicao, posicao);
+  });
+  $(document).off('change.materialRadarOrdem', '#radarOrdem').on('change.materialRadarOrdem', '#radarOrdem', function () {
+    radarOrdem = this.value;
+    if (radarCotacaoDados) renderRadarCotacaoLista(radarCotacaoDados);
+  });
+  $(document).off('click.materialRadarItem', '.material-radar-item').on('click.materialRadarItem', '.material-radar-item', async function () {
+    await selecionarItemRadarCotacao(this.dataset.id);
+  });
 
   $(document)
     .off("click.materialRadarSelecionar", ".material-radar-ponto")
@@ -864,6 +929,7 @@ export function initMaterialClicks() {
   }
 
   function fecharRadarCotacaoLista() {
+    radarCotacaoDados = null; radarSelecionado = null;
     $("#radarCotacaoLista").removeClass("ativo").prop("hidden", true).empty();
     $("#btnRadarCotacaoLista").removeClass("ativo");
     esconderTooltipRadarCotacao();
@@ -871,12 +937,15 @@ export function initMaterialClicks() {
 
   async function selecionarItemRadarCotacao(idMaterial) {
     if (!idMaterial) return;
+    radarSelecionado = String(idMaterial);
+    if (radarCotacaoDados) renderRadarCotacaoLista(radarCotacaoDados);
 
     let $linha = localizarLinhaMaterial(idMaterial);
 
     if (!$linha.length) {
       $("#searchMaterial").val("");
       $("#filtroCategoriaMaterial").val("");
+      $("#chkOcultarAtendidos, #chkOcultarComprados").prop("checked", false);
       $(".filtros-status button").removeClass("active");
       $(".filtros-status button[data-status='todos'], .filtros-status button:first").first().addClass("active");
       state.filtroStatusAtual = "";
@@ -1014,7 +1083,7 @@ export function initMaterialClicks() {
 
     const mapaFornecedores = new Map(fornecedoresPorItem.map(item => [String(item.id), item.fornecedores]));
 
-    const itens = preAnalise.map(analise => {
+    const itens = candidatos.map(analise => {
       const fornecedores = mapaFornecedores.get(String(analise.item.id)) || [];
       const cotacoes = fornecedores.length;
       const cotacoesOk = fornecedores.filter(fornecedor => fornecedor.material_ok).length;
@@ -1044,12 +1113,13 @@ export function initMaterialClicks() {
       };
     }).sort((a, b) => b.score - a.score);
 
-    const selecionados = itens.slice(0, 8);
+    const selecionados = itens;
     const valorTotal = itens.reduce((total, item) => total + Number(item.total || 0), 0);
     const altoValor = itens.filter(item => item.total >= maiorTotal * 0.65 && item.total > 0).length;
 
     return {
       itens: selecionados,
+      totalItens: itensBase.length,
       resumo: {
         criticos: itens.filter(item => item.score >= 70).length,
         semCotacao: itens.filter(item => item.cotacoes === 0 || item.semCotacao).length,
@@ -1076,84 +1146,36 @@ export function initMaterialClicks() {
   }
 
   function renderRadarCotacaoLista(radar) {
-    const $painel = $("#radarCotacaoLista");
-    const itens = radar.itens || [];
-    const resumo = radar.resumo || {};
-
-    if (!itens.length) {
-      radarCotacaoItens = new Map();
-      $painel.html(`
-        <div class="material-radar-topo">
-          <div>
-            <span>Radar de Cotacao</span>
-            <strong>Nenhum material</strong>
-          </div>
-          <button id="btnFecharRadarCotacao" type="button" title="Fechar">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-        <div class="material-radar-empty">
-          <i class="fa-solid fa-bullseye"></i>
-          <strong>Sem dados para analisar</strong>
-          <span>Adicione materiais ou remova filtros para montar o radar.</span>
-        </div>
-      `);
-      return;
-    }
-
+    radarCotacaoDados = radar;
+    const base = radar.itens || [];
+    const busca = radarBusca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const itens = base.filter(item => {
+      const nome = (item.nome + ' ' + item.categoria).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      return nome.includes(busca) && (radarFiltro === 'todos' || radarFiltro === 'criticos' && item.score >= 70 || radarFiltro === 'semCotacao' && (item.cotacoes === 0 || item.semCotacao) || radarFiltro === 'altoValor' && item.total > 0 && item.total >= Math.max(...base.map(i => i.total)) * .65);
+    }).sort((a, b) => Number(b[radarOrdem]) - Number(a[radarOrdem]) || Number(a.id) - Number(b.id));
     const pontosRadar = distribuirPontosRadarCotacao(itens);
     radarCotacaoItens = new Map(pontosRadar.map(item => [String(item.id), item]));
-    const pontos = pontosRadar.map((ponto, index) => montarPontoRadarCotacao(ponto, index)).join("");
-    const ranking = itens.slice(0, 6).map((item, index) => `
-      <li>
-        <b>${index + 1}</b>
-        <div>
-          <strong title="${escapeHtmlLocal(item.nome)}">${escapeHtmlLocal(item.nome)}</strong>
-          <span>${escapeHtmlLocal(item.categoria)} | ${item.quantidade} ${escapeHtmlLocal(item.unidade)} | ${item.cotacoes} cotacao(oes)</span>
-        </div>
-        <em>${Math.round(item.score)}</em>
-      </li>
-    `).join("");
-
-    $painel.html(`
-      <div class="material-radar-topo">
-        <div>
-          <span>Radar de Cotacao</span>
-          <strong>Itens com maior prioridade</strong>
-        </div>
-        <button id="btnFecharRadarCotacao" type="button" title="Fechar">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div class="material-radar-kpis">
-        <div><span>Criticos</span><strong>${resumo.criticos || 0}</strong></div>
-        <div><span>Sem cotacao</span><strong>${resumo.semCotacao || 0}</strong></div>
-        <div><span>Alto valor</span><strong>${resumo.altoValor || 0}</strong></div>
-      </div>
-
-      <div class="material-radar-grafico">
-        <svg viewBox="0 0 320 260" role="img" aria-label="Radar de cotacao por urgencia e impacto">
-          <circle cx="160" cy="130" r="42"></circle>
-          <circle cx="160" cy="130" r="76"></circle>
-          <circle cx="160" cy="130" r="110"></circle>
-          <line x1="36" y1="130" x2="284" y2="130"></line>
-          <line x1="160" y1="20" x2="160" y2="240"></line>
-          <text x="160" y="14" text-anchor="middle">Urgencia</text>
-          <text x="292" y="134">Impacto</text>
-          <text x="28" y="124" text-anchor="start">Sem fornecedor</text>
-          <text x="160" y="254" text-anchor="middle">Preco acima da media</text>
-          ${pontos}
-        </svg>
-      </div>
-
-      <ol class="material-radar-ranking">
-        ${ranking}
-      </ol>
-
-      <div class="material-radar-nota">
-        Prioridade combina valor total, quantidade, falta de cotacao, item especifico e fornecedor ainda nao definido.
-      </div>
+    const selecionado = itens.find(item => String(item.id) === radarSelecionado);
+    const resumo = radar.resumo || {};
+    const filtros = [['todos', 'Todos', base.length], ['criticos', 'Críticos', resumo.criticos || 0], ['semCotacao', 'Sem cotação', resumo.semCotacao || 0], ['altoValor', 'Alto valor', resumo.altoValor || 0]];
+    $('#radarCotacaoLista').html(`
+      <div class="material-radar-topo"><div><span>Radar de cotação</span><strong>Prioridades da lista</strong></div>
+        <button id="btnFecharRadarCotacao" type="button" aria-label="Fechar radar" title="Fechar">×</button></div>
+      <div class="material-radar-filtros" aria-label="Filtrar prioridades">${filtros.map(([id, nome, qtd]) => `<button type="button" data-radar-filtro="${id}" aria-pressed="${radarFiltro === id}">${nome} <b>${qtd}</b></button>`).join('')}</div>
+      <div class="material-radar-controles"><input id="radarBusca" type="search" placeholder="Buscar item ou categoria" aria-label="Buscar no radar" value="${escapeHtmlLocal(radarBusca)}">
+        <select id="radarOrdem" aria-label="Ordenar prioridades">${[['score','Prioridade'],['total','Valor total'],['quantidade','Quantidade']].map(([id,nome]) => `<option value="${id}" ${radarOrdem === id ? 'selected' : ''}>${nome}</option>`).join('')}</select></div>
+      <div class="material-radar-grafico"><svg viewBox="-25 -4 370 270" role="group" aria-label="Radar de cotação: Urgência acima, Impacto à direita, Sem fornecedor à esquerda e Preço acima da média abaixo. Selecione um ponto para localizar o material.">
+        <circle cx="160" cy="130" r="42"/><circle cx="160" cy="130" r="76"/><circle cx="160" cy="130" r="110"/>
+        <line x1="36" y1="130" x2="284" y2="130"/><line x1="160" y1="20" x2="160" y2="240"/>
+        <text x="160" y="14" text-anchor="middle">Urgência</text>
+        <text x="290" y="134" text-anchor="start">Impacto</text>
+        <text x="0" y="121" text-anchor="start">Sem fornecedor</text>
+        <text x="160" y="254" text-anchor="middle">Preço acima da média</text>
+        ${pontosRadar.map((item, i) => montarPontoRadarCotacao(item, i)).join('')}</svg></div>
+      ${selecionado ? `<div class="material-radar-selecao" aria-live="polite"><strong>${escapeHtmlLocal(selecionado.nome)}</strong><span>${selecionado.quantidade} ${escapeHtmlLocal(selecionado.unidade)} · ${selecionado.cotacoes} cotações · prioridade ${Math.round(selecionado.score)}/100</span><small>${selecionado.semCotacao ? 'Sem preço cotado. ' : ''}${selecionado.especifico ? 'Item específico da OS. ' : ''}Impacto ${Math.round(selecionado.impacto)}/100 · urgência ${Math.round(selecionado.urgencia)}/100</small></div>` : ''}
+      <ol class="material-radar-ranking">${itens.map((item,index) => `<li><button type="button" class="material-radar-item${String(item.id) === radarSelecionado ? ' is-selected' : ''}" data-id="${escapeHtmlLocal(item.id)}" aria-pressed="${String(item.id) === radarSelecionado}"><b>${index + 1}</b><div><strong title="${escapeHtmlLocal(item.nome)}">${escapeHtmlLocal(item.nome)}</strong><span>${item.quantidade} ${escapeHtmlLocal(item.unidade)} · ${item.cotacoes} cotações</span></div><em>${Math.round(item.score)}</em></button></li>`).join('') || '<li class="material-radar-sem-resultados">Nenhum item neste filtro.</li>'}</ol>
+      <div class="material-radar-nota">${itens.length} de ${base.length} analisados${radar.totalItens > base.length ? ' · ' + radar.totalItens + ' itens na lista; análise dos 30 prioritários' : ''}. Clique em um ponto ou item para localizar na tabela.
+        <details><summary>Como a prioridade é calculada</summary>Valor total, quantidade, falta de cotação, item específico e fornecedor não definido. A pontuação é um apoio à cotação, de 0 a 100.</details></div>
     `);
   }
 
@@ -1167,7 +1189,7 @@ export function initMaterialClicks() {
       let y = yBase;
 
       for (let tentativa = 0; tentativa < 8; tentativa += 1) {
-        const sobreposto = ocupados.some(ponto => Math.hypot(ponto.x - x, ponto.y - y) < 18);
+        const sobreposto = ocupados.some(ponto => Math.hypot(ponto.x - x, ponto.y - y) < 24);
         if (!sobreposto) break;
 
         const direcao = tentativa % 2 === 0 ? 1 : -1;
@@ -1183,11 +1205,12 @@ export function initMaterialClicks() {
   function montarPontoRadarCotacao(item, index) {
     const x = Number(item.radarX || 160);
     const y = Number(item.radarY || 130);
-    const raio = 4 + (Number(item.score || 0) / 100) * 5;
-    const cor = item.score >= 75 ? "#ee7722" : item.score >= 55 ? "#efda38" : "#60a5fa";
+    const raio = 8 + (Number(item.score || 0) / 100) * 2;
+    const cor = item.score >= 70 ? "#e27878" : "#75a8ee";
     return `
-      <g class="material-radar-ponto" data-id="${escapeHtmlLocal(item.id)}" style="--radar-cor:${cor}" role="button" tabindex="0" aria-label="${escapeHtmlLocal(item.nome || `Item ${index + 1}`)}">
+      <g class="material-radar-ponto${String(item.id) === radarSelecionado ? ' is-selected' : ''}" aria-pressed="${String(item.id) === radarSelecionado}" data-id="${escapeHtmlLocal(item.id)}" style="--radar-cor:${cor}" role="button" tabindex="0" aria-label="${escapeHtmlLocal(item.nome || `Item ${index + 1}`)}">
         <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${raio.toFixed(1)}"></circle>
+        <text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle">${index + 1}</text>
       </g>
     `;
   }
@@ -1302,22 +1325,17 @@ export function initMaterialClicks() {
   }
 
   function exportarExcel() {
-    const tabela = document.getElementById("tableMaterial");
-
-    let html = tabela.outerHTML;
-
-    const blob = new Blob([html], {
-      type: "application/vnd.ms-excel"
-    });
-
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "materiais.xls";
-    a.click();
-
-    URL.revokeObjectURL(url);
+    try {
+      const catalogo = new Map(state.listaVariacoes.map(item => [String(item.id), item]));
+      const itens = aplicarFiltros().map(item => ({ ...item,
+        atributos_descritivos: item.atributos_descritivos || catalogo.get(String(item.id_variacao))?.atributos || item.atributos
+      }));
+      const lista = state.listasOS.find(lista => String(lista.id) === String(state.listaSelecionada));
+      const os = state.listaOSDisponiveis.find(os => String(os.id_OSs) === String(state.osSelecionada));
+      baixarPlanilhaMateriais(itens, { titulo: lista?.titulo || 'Lista de materiais', os: state.osSelecionada, descricaoOS: os?.descricao || '' });
+    } catch (erro) {
+      alert(erro.message || 'Não foi possível exportar a lista de materiais.');
+    }
   }
 
   function abrirMenuPDFMaterial($botao) {

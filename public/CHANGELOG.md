@@ -13,7 +13,47 @@ e este projeto adere à [Versionamento Semântico](https://semver.org/lang/pt-BR
 ## [2.7.0] - 2026-05-20
 ## Nome: 📦 Materiais
 ### Adicionado
+- Adicionado - Em Permissões, o quadro Acesso atual abre a configuração do setor ou cargo que define o acesso à tela.
+- Adicionado - Ao selecionar um usuário em Permissões, cada tela mostra as ações disponíveis e a origem da regra aplicada, seja setor, cargo ou usuário.
+- Adicionado - Agora é possível configurar permissões individuais em Calibrações. Com apenas Visualizar, a tela permite consultar equipamentos, calendário, histórico e certificados, com alterações, compartilhamento e impressão bloqueados.
+- Adicionado - A Programação de OS usa permissões independentes de visualizar, adicionar, editar e excluir. Quem tem apenas Visualizar pode consultar a agenda e os detalhes das OS. Alterações e exportações são bloqueadas conforme a ação.
+- Adicionado - O calendário de calibrações indica envios individuais em verde e alternativas de frete em lote em amarelo, com intervalo próximo à metade da validade e tooltip de prazo e reserva.
+- Adicionado - Os cartões de calibração mostram uma barra de validade que preenche até o vencimento e muda de verde para vermelho conforme o prazo se aproxima.
+- Adicionado - Fluxo Geral possui endereço direto /fluxo-geral, exige login quando necessário e retorna à tela após autenticar, respeitando as permissões do usuário.
+- Adicionado - Painel lateral de sugestões na lista de materiais reaproveita os vínculos cadastrados, calcula quantidades proporcionais, permite revisão e anexa os itens selecionados, salvando também o material principal quando novo.
 - Adicionado tour guiado completo para cadastro de estruturas e utilização da Planta baixa no SPDA.
+
+### Alterado
+- Alterado - O Guia Geral ganhou seções de Permissões, Calibrações, Projetos e Painel do Colaborador, com instruções atualizadas para Materiais, Ferramentas, RH e Programação de OS e atalhos corrigidos.
+- Alterado - A tela Permissões ganhou o visual compacto de Calibrações, com cartões alinhados, divisórias discretas e configuração lateral em uma superfície sólida.
+- Alterado - Na tela Permissões, Ferramentas aparece primeiro no grupo de cartões. Calibrações, Registros Painel Elétrico e Numeração Documentos têm permissões próprias e aparecem conforme o contrato do Painel do Dono.
+- Corrigido - A configuração individual preenche as permissões do acesso atual quando a tela ainda não tem uma regra própria, como em Calibrações ao herdar de Ferramentas.
+- Alterado - O setor libera a visualização da tela. Cadastrar, editar e excluir são permissões individuais. Sem regra do setor, a visualização pode vir do cargo ou do usuário.
+- Corrigido - As linhas de usuário, cargo e setor voltaram a aparecer no mapa de Permissões. O tracejado indica vínculos secundários ou acesso bloqueado.
+- Corrigido - O botão Excluir conta voltou para Configurações do perfil e deixou de sobrepor o botão Salvar nos dados profissionais.
+- Ajustado - Os botões do RH sem permissão permanecem visíveis, bloqueados e mostram uma mensagem explicativa ao passar o mouse.
+- Corrigido - Os botões e a API do RH usam as permissões de adicionar, editar e excluir. Editar libera setor, dados profissionais e anexos de exames e cursos. O acesso por setor acompanha o setor salvo no cadastro.
+- Ajustado - A edição delegada em Permissões pode atualizar vínculos individuais do RH de outras pessoas da mesma empresa, dentro das ações autorizadas para quem edita.
+- Corrigido - O cadastro profissional salva o setor de cada colaborador. O RH e o perfil exibem o setor individual, inclusive quando várias pessoas têm o mesmo cargo.
+- Ajustado - A comparação selecionada em Dias com OS também aparece no Ritmo da semana, com barras lado a lado e as mesmas cores por colaborador.
+- Ajustado - A música toca em toda aparição do Papai Noel após o navegador liberar o áudio.
+- Corrigido - O traço na margem inferior da animação do Papai Noel foi recortado para deixar os pés alinhados à borda dos painéis.
+- Ajustado - O Papai Noel pousa e caminha com os pés alinhados à borda dos Reconhecimentos no Início, da tabela do RH, do painel semanal da Programação ou de outra área visível da tela aberta.
+- Corrigido - A tela Inicial ajusta a altura dos painéis no desktop para manter as medalhas visíveis sem rolagem vertical. O perfil mantém a foto e o botão Sair no layout original.
+- Ajustado - A tela Inicial ganhou rolagem vertical no celular, mural em uma coluna, listas deslizáveis e janelas adaptadas para avisos e Central IA.
+- Ajustado - A Central IA fica oculta no Estoque em telas de celular para liberar espaço na tela.
+- Ajustado - Os cartões de material no Estoque móvel passaram a agrupar quantidade, unidade e separação, com menos espaço entre as informações e botões grandes para toque.
+- Corrigido - A rolagem vertical do Estoque no celular dá acesso aos materiais. Os filtros e a ordenação abrem pelo botão Filtros.
+- Ajustado - O Estoque ganhou layout para celular com listas deslizáveis, materiais em cartões e controles de separação e conferência adequados ao toque.
+- Corrigido - Os ícones de itens específicos ficaram alinhados às fotos na tabela do Estoque.
+- Ajustado - O tema claro do Estoque ganhou painéis brancos, destaque azul, linhas alternadas e mais contraste nos controles de separação e conferência.
+- Ajustado - O tema claro do Acervo de Materiais ganhou contraste nos preços, nas médias, na tabela e nos controles de ação e paginação.
+- Ajustado - Os ícones do submenu Materiais e o destaque do item ativo no menu lateral passaram de amarelo para azul nos temas claro e escuro.
+- Ajustado - A lista de materiais tem filtros independentes para ocultar itens totalmente separados ou atendidos com compra, com Ocultar separados ativo por padrão e preferências salvas no navegador.
+- Ajustado - O calendário de calibrações abre recolhido e mostra o gráfico, a navegação e a impressão ao clicar em Expandir.
+- Ajustado - Medidores avulsos passaram a receber sugestões de recalibração e podem participar de lotes de frete. A regra de intervalo e reserva se aplica aos grupos com dois ou mais equipamentos ativos.
+- Ajustado - O tooltip do calendário mostra a data de calibração e o vencimento de cada período em azul quando vigente e em vermelho quando vencido.
+- Ajustado - Os cartões de calibração seguem o visual do Kanban de materiais, com status em destaque, data de recalibração, total de registros e dias de validade ao lado da barra.
 
 ## [2.6.0] - 2026-05-20
 ## Nome: 📦 Materiais
@@ -23,8 +63,60 @@ e este projeto adere à [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Adicionado novo menu Estoque com tela própria para separar materiais das listas que chegaram ao estágio de estoque, exibindo pendências por bloco, detalhes dos itens, fotos, quantidades, progresso de separação e envio da lista para compras.
 
 ### Alterado
+- Ajustado - A exclusão de uma lista de materiais remove seus itens, cotações, histórico, separação, conferência e notificações após confirmação.
+- Ajustado - O Kanban de materiais ganhou etapas identificadas por cor, saldo faltante em destaque, barras separadas para compra e separação e ações com o próximo destino da lista.
+- Ajustado - A lista de materiais destaca o menor preço cotado abaixo do valor selecionado e detalha a separação com barras coloridas, status Atendido ou percentual e quantidade faltante.
+- Adicionado - Tabela de Finalizado mostra o resultado da conferência por material à direita de OC, com check verde, alerta laranja e quantidade faltante ou X vermelho para item não encontrado.
+- Ajustado - O ícone de solicitação fica junto às ações dos cards finalizados e envia a lista ao Estoque. Após a confirmação final, o card indica que a lista foi conferida e permite solicitar nova conferência.
+- Ajustado - Mapa do Fluxo Geral se ajusta ao espaço da tela sem barras de rolagem, inclusive no Modo TV.
+- Ajustado - Nome da lista e OS no cabeçalho da planilha exportada usam fonte de 11 pontos, preta e em negrito.
+- Ajustado - Fonte dos dados da coluna Especificações na planilha exportada reduzida para 9 pontos.
+- Ajustado - Colunas de quantidade e unidade na planilha foram abreviadas para Qtde e Und e movidas para antes de Material.
+- Ajustado - Linhas dos materiais na planilha usam altura mínima padrão de 15 pontos, expandindo somente quando necessário para acomodar o texto.
+- Ajustado - Especificações da planilha de materiais incluem o nome e o valor dos atributos cadastrados, como Altura: 80mm e Comprimento: 2m.
+- Ajustado - Menu Fluxo geral exibe um ícone de link externo e abre a visualização exclusiva em uma nova aba.
+- Ajustado - Endereço /fluxo-geral abre uma página exclusiva de visualização, sem menu, perfil, chat ou Central IA, mantendo login, permissões e atualização automática do mapa.
+- Ajustado - Botão de sugestões para anexar materiais reposicionado à esquerda de Editar na coluna Ações.
+- Ajustado - Sugestões de materiais agora abrem somente pelo botão de ícone na coluna Ações, ao lado de Editar, exibido apenas quando há vínculos cadastrados.
+- Ajustado - Cancela de aprovação da OC movida para a lateral de Compras, em um circuito interno que retorna ao setor, separado do caminho até a Baia.
+- Adicionado - Cancela visual entre Compras e Baia para representar a aprovação da Ordem de Compra pela Diretoria, identificada como etapa a definir, sem bloquear movimentações.
+- Ajustado - Linhas de conexão do Fluxo Geral ficaram mais discretas, com traço mais fino e menor opacidade.
+- Ajustado - Caixas de listas com prazo vencido exibem borda vermelha no Fluxo Geral, inclusive durante a separação, preservando a cor do ícone por prioridade.
+- Ajustado - Caixas comuns do Fluxo Geral receberam um tom de azul mais evidente nos temas claro e escuro.
+- Ajustado - Linhas de conexão do Fluxo Geral ficaram cinzas e caixas comuns cinza-azuladas, mantendo caixas urgentes em vermelho.
+- Ajustado - Somente caixas de listas urgentes ficam vermelhas no Fluxo Geral, inclusive sem prazo; todas as demais ficam cinza.
+- Ajustado - Caixas do Fluxo Geral seguem a prioridade: normal cinza-azulado, baixa verde, alta laranja e urgente vermelho; listas sem prazo ficam cinza.
+- Ajustado - Caixas das listas no Fluxo Geral possuem três tamanhos conforme o número de itens diferentes: até 10, de 11 a 25 e acima de 25, com espaçamento adaptado nas filas.
+- Ajustado - Seletor de OS no Controle de Fluxo permite pesquisar pelo número ou descrição, com seleção por clique, setas e Enter.
+- Ajustado - No estágio Estoque, somente o responsável pela lista visualiza e pode usar editar ou excluir materiais, com validação também no servidor e separação preservada.
+- Ajustado - Restauradas as legendas nos quatro lados do Radar de Cotação: Urgência, Impacto, Sem fornecedor e Preço acima da média, com margem para evitar cortes.
+- Ajustado - Radar de Cotação ficou compacto e alinhado ao tema da página, com filtros, busca, ordenação, pontos numerados, seleção dos materiais na tabela e detalhes do item selecionado.
+- Ajustado - Removido o aviso acima do Estoque sobre a quantidade em separação e suavizadas as curvas das linhas entre setores e caixas.
+- Ajustado - Bandeira de urgência no Controle de Fluxo fica somente junto ao status Urgente, com ícone e texto vermelhos.
+- Ajustado - Cards de listas urgentes no Controle de Fluxo também exibem uma bandeirinha vermelha no canto superior direito.
+- Ajustado - Cards de listas urgentes no Estoque exibem também uma bandeirinha vermelha no canto superior direito.
+- Ajustado - Listas urgentes no Estoque exibem uma bandeira e o texto Urgente em vermelho para facilitar a identificação.
+- Ajustado - Círculos de Orçamento, Engenharia e Compras foram deslocados para cima, acompanhados pelas linhas de conexão.
+- Ajustado - Círculos dos setores e retângulo da baia voltaram ao visual discreto, com contornos de 1px e preenchimento suave.
+- Ajustado - Animação da separação usa ícones de materiais elétricos e cada caixa aberta possui uma linha discreta de conexão com o círculo do Estoque.
+- Ajustado - Listas em separação aparecem como caixas abertas ao lado do Estoque, recebendo os materiais animados, com OS e nome da lista abaixo.
+- Ajustado - Ícones dos materiais entrando no Estoque ficaram maiores, o fluxo mostra a OS e o nome das listas em separação e a baia foi deslocada para a direita.
+- Ajustado - Botões de começar e encerrar separação no Estoque ficaram mais compactos, com fundo transparente, borda discreta e cor somente nos ícones.
 
 ### Corrigido
+- Corrigido - A nova cotação preenchia a quantidade total mesmo com materiais já separados. Agora o campo Qtd vem preenchido com o saldo a cotar.
+- Corrigido - O editor do Protótipo exibia a contagem de opções importadas, mas deixava o painel vazio. Agora as opções aparecem ao abrir o atributo, inclusive em protótipos já importados.
+- Corrigido - O botão Concluir conferência ficava bloqueado quando havia materiais faltando ou não encontrados. A conclusão agora exige que todos os itens tenham um resultado registrado e preserva as divergências.
+- Corrigido - Exportação da lista copiava imagens, controles e botões da tabela; agora gera XLSX limpo com dados pertinentes, cabeçalho da lista e OS, filtros, quantidades numéricas e formatação compacta.
+- Corrigido - Botão Anexar à lista ficava bloqueado quando a quantidade do material salvo vinha do banco como texto decimal, mesmo com sugestões e quantidades válidas.
+- Corrigido - Central IA cobria as ações do painel de sugestões; reservado espaço inferior para manter o botão de anexar visível e acessível.
+- Corrigido - Linhas de ida e volta entre Compras e Estoque ficavam quase sobrepostas junto ao círculo; separados os corredores e seus pontos de conexão.
+- Corrigido - Linhas de saída ficavam afastadas dos círculos no Fluxo Geral; agora começam na borda do setor e acompanham seu tamanho e posição.
+- Corrigido - O Radar de Cotação ficou pequeno e com informações difíceis de ler; ampliados gráfico, painel, rótulos e números dos pontos, com maior espaçamento entre materiais.
+- Corrigido - O estilo do Controle de Fluxo sobrescrevia o vermelho do status Urgente; texto e bandeira agora mantêm a cor vermelha.
+
+
+
 
 ## [2.5.0] - 2026-05-20
 ## Nome:  Férias
@@ -65,6 +157,32 @@ e este projeto adere à [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Sincronização das reações do chat para que apareçam também para o autor da mensagem;
 
 ### Removido
+
+
+
+## [2.3.3] - 2026-12-07
+## Nome: 🔐 Permissões e Melhorias
+### Adicionado
+- Sugestões de recalibração no calendário. A barra verde indica o mês sugerido para envio. A barra amarela indica uma alternativa de envio em lote para aproveitar o mesmo frete;
+- Na tela Calibrações, adicionado planejamento por tipo de medidor. Equipamentos avulsos também recebem sugestões e podem participar de lotes. Nos grupos com dois ou mais medidores ativos, o cálculo busca espaçar os envios em cerca de metade do ciclo de validade e manter pelo menos um equipamento válido na empresa; Detalhes ao passar o mouse: O calendário mostra as datas de calibração e vencimento em azul para períodos vigentes e em vermelho para vencidos. As sugestões mostram envio, retorno estimado, margem até o vencimento e, quando aplicável, o medidor de reserva e os outros equipamentos do lote;
+- Comparação de colaborador para grafico de Dias com OS, na tela Colaborador,  agora aparece também no Ritmo da semana, com barras lado a lado e as mesmas cores por colaborador;
+- Agora é possível configurar permissões individuais e definir o que cada colaborador pode visualizar, adicionar, editar e excluir.
+- Adicionado configurar permissões individuais pras telas de RH e Programação. Com apenas Visualizar, a tela fica em modo de consulta, com alterações e exportações bloqueadas.
+- Adcionado novas Medalha manual:
+- 🛟 Campanha SOS, disponível em Conquistas, para reconhecer apoio em desastres ambientais ou outras emergências, com exibição no perfil e na Home com bandeira branca com borda vermelha visível por até seis meses após a conquista;
+- 🌿 Consciência Ambiental: Participou de ações de reciclagem, descarte correto ou redução de desperdício;
+- 🤲 Ação Solidária: Participou de campanhas sociais, arrecadações ou voluntariado;
+
+### Alterado
+- Cartões de equipamentos mais compactos, com situação, próxima recalibração, total de registros e uma barra de validade que passa de verde para vermelho conforme o vencimento se aproxima.
+- Calendário recolhido por padrão. O botão Expandir abre o gráfico, a navegação entre meses e a opção Imprimir / PDF.
+- Medalha CIPA permite um registro por ano, mostra os anos no tooltip e exibe a bandeira verde apenas para o ano atual. Remover um ano preserva os demais.
+- Medalhas “Destaque do Mês” no perfil exibem o mês por extenso, como Outubro de 2026.
+- Novas fotos de perfil serão enviadas em 440 × 440 px, mantendo WebP. Fotos já salvas precisam ser reenviadas para usar a nova resolução.
+
+### Corrigido
+- Botões sem permissão ficam visíveis e bloqueados, com uma mensagem explicando o motivo ao passar o mouse.
+
 
 
 

@@ -6,6 +6,7 @@ import { initPesquisarOS } from "../events/controls/handle-pesquisar-os.js";
 import { initProgramacaoTopbar } from "../events/controls/handle-programacao-topbar.js";
 import { initAbrirOSClick } from "../events/click/handle-abrir-os.js";
 import { getSocket } from "../services/sockets/socket-service.js";
+import { podeAcaoProgramacao, recarregarPermissoesDinamicas } from "../state/role.js";
 
 import { initColaboradoresTransferencia } from "../events/transferencia/handle-colaboradores-transferencia.js";
 import { initFiltros } from "../events/click/handle-filtros-os.js";
@@ -56,11 +57,13 @@ function registrarListenersSessaoProgramacao() {
 
   document.addEventListener("ws:action-failed", (ev) => {
     const precisaSincronizar = ev.detail?.precisaSincronizar === true;
+    const semPermissao = ev.detail?.codigo === 'SEM_PERMISSAO';
+    if (semPermissao) recarregarPermissoesDinamicas();
 
     Swal.fire({
       icon: "error",
       title: "Alteração não salva",
-      text: precisaSincronizar
+      text: precisaSincronizar && !semPermissao
         ? "A programação estava diferente do banco de dados. A tela foi sincronizada novamente. Se o erro continuar, recarregue a página."
         : (ev.detail?.mensagem || "Não foi possível salvar a alteração."),
       showCancelButton: precisaSincronizar,
@@ -76,6 +79,9 @@ function registrarListenersSessaoProgramacao() {
 
 export async function initProgramacao() {
   try {
+    const seletor = document.getElementById("seletor_data");
+    await recarregarPermissoesDinamicas();
+    if (!seletor?.isConnected || !podeAcaoProgramacao('visualizar')) return;
 
     registrarListenersSessaoProgramacao();
     limparResiduosProgramacao();
@@ -83,7 +89,6 @@ export async function initProgramacao() {
     const socket = getSocket(); // 🔗 cria ou retorna o mesmo socket
     initDateChangeHandler();
     const hoje = formatarDataLocalProgramacao(new Date());
-    const seletor = document.getElementById("seletor_data");
 
     if (seletor) {
       seletor.value = "";
@@ -111,6 +116,8 @@ export async function initProgramacao() {
 
   $(document).off("click.programacaoInit", "#bt_atualizarProgramacao");
   $(document).on("click.programacaoInit", "#bt_atualizarProgramacao", async function () {
+    await recarregarPermissoesDinamicas();
+    if (!this.isConnected || !podeAcaoProgramacao('visualizar')) return;
     const dataSelecionada = criarDataLocalProgramacao($("#seletor_data").val());
     atualizarProgramacao(dataSelecionada);
   });
@@ -133,6 +140,7 @@ export async function initProgramacao() {
 
     // Abrir modal novo aviso
     if (ev.target.id === "btnAdicionarAnotacao") {
+      if (!podeAcaoProgramacao('editar')) return;
 
       const texto = $('#anotacaoTexto').val().trim();
 
@@ -152,7 +160,7 @@ export async function initProgramacao() {
                 </span>
             </div>
 
-            <button class="btn-remover-anotacao">
+            <button class="btn-remover-anotacao" data-programacao-acao="editar">
                 ✖
             </button>
 
@@ -166,6 +174,7 @@ export async function initProgramacao() {
     }
 
     if (ev.target.classList.contains('btn-remover-anotacao')) {
+      if (!podeAcaoProgramacao('editar')) return;
       ev.target.closest('.item-anotacao').remove();
       salvarAnotacoesDia();
     }

@@ -1,4 +1,5 @@
 const ColabService = require('../services/colaboradores.service');
+const { ehAdministrador, podeGerenciarConta } = require('../middlewares/nivel.middleware');
 
 function mensagemErroColaborador(err) {
   const mensagem = err?.message || "";
@@ -23,7 +24,12 @@ async function getColaborador(req, res) {
   try {
     const colaborador = await ColabService.buscarColaborador(req.params.id);
     if (!colaborador) return res.status(404).json({ erro: 'Não encontrado' });
-    res.json(colaborador);
+    const contaGerenciavel = await podeGerenciarConta(req.user, colaborador.id);
+    res.json({
+      ...colaborador,
+      contaGerenciavel,
+      podeMudarVinculo: contaGerenciavel && (ehAdministrador(req.user) || Number(req.user.id) !== Number(colaborador.id))
+    });
   } catch (err) {
     res.status(500).json({ erro: 'Erro ao buscar colaborador' });
   }
@@ -44,7 +50,7 @@ async function getInfoColaboradorChat(req, res) {
 async function createColaborador(req, res) {
   try {
     const novo = await ColabService.criarColaborador(req.body, {
-      empresaSaas: req.user?.saas.empresa || null
+      empresaSaas: req.user?.saas?.empresa || null
     });
 
     res.status(201).json({
@@ -66,11 +72,6 @@ async function createColaborador(req, res) {
 
 // PUT /api/colaboradores/:id (controller.js)
 async function updateColaborador(req, res) {
-  const usuario = Number(req.user?.id);
-  const nivel = Number(req.user?.role);
-  if (usuario !== Number(req.params.id) && usuario !== 999 && ![4, 6, 7, 99].includes(nivel)) {
-    return res.status(403).json({ sucesso: false, mensagem: 'Você não tem permissão para editar os dados pessoais deste perfil.' });
-  }
   try {
     const { id } = req.params;
 
@@ -105,9 +106,6 @@ async function updateColaborador(req, res) {
 
 
 async function updateProfissionalColab(req, res) {
-  if (Number(req.user?.id) !== 999 && ![4, 99].includes(Number(req.user?.role))) {
-    return res.status(403).json({ sucesso: false, mensagem: 'Somente RH e ADM podem alterar dados profissionais.' });
-  }
   try {
     const { id } = req.params; // vem da URL
     const atualizado = await ColabService.atualizarProfissionalColab(id, req.body, req.user);
@@ -121,7 +119,7 @@ async function updateProfissionalColab(req, res) {
       aprovacaoGestorObras: atualizado.aprovacaoGestorObras || null
     });
   } catch (err) {
-    res.status(400).json({
+    res.status(err.status || 400).json({
       sucesso: false,
       mensagem: err.message
     });
@@ -134,19 +132,6 @@ async function deleteColaborador(req, res) {
     const { id } = req.params;
 
     const userId = Number(req.user.id);
-    const nivel = Number(req.user.role);
-
-    const isDiretoria = nivel === 5;
-    const isRH = nivel === 4;
-    const isAdmin = nivel === 99;
-
-    // 🛡 PERMISSÃO
-    if (!isAdmin && !isDiretoria && !isRH) {
-      return res.status(403).json({
-        sucesso: false,
-        mensagem: "Você não tem permissão para excluir essa conta."
-      });
-    }
 
     // 🔐 Não permitir autoexclusão
     if (Number(id) === userId) {
@@ -318,12 +303,6 @@ async function removerSupervisorAtual(req, res, next) {
 }
 
 async function cadastrarAtestado(req, res) {
-  if (![4, 5, 99].includes(Number(req.user?.role)) && Number(req.user?.id) !== 999) {
-    return res.status(403).json({
-      sucesso: false,
-      mensagem: 'Somente RH, Diretoria e ADM podem cadastrar registros de ausência.'
-    });
-  }
   try {
     const resultado = await ColabService.cadastrarAtestado(req.body);
     return res.status(200).json(resultado);
@@ -338,10 +317,7 @@ async function cadastrarAtestado(req, res) {
 
 async function excluirFaltaPendente(req, res) {
   try {
-    const resultado = await ColabService.excluirFaltaPendente(req.params.id, {
-      id: req.user.id,
-      role: req.user.role
-    });
+    const resultado = await ColabService.excluirFaltaPendente(req.params.id);
     return res.json(resultado);
   } catch (err) {
     console.error('Erro ao excluir falta pendente:', err.message);
@@ -591,6 +567,15 @@ async function getHallExperiencia(req, res) {
           conquistas.some(
             c => c.tipo === 'CIPA'
           );
+        const anosCipa = [...new Set(conquistas
+          .filter(c => c.tipo === 'CIPA')
+          .map(c => String(c.data || '').slice(0, 4))
+          .filter(ano => /^\d{4}$/.test(ano)))].sort();
+        const cipaAnoAtual = anosCipa.includes(String(hoje.getFullYear()));
+
+        const temCampanhaSOS = conquistas.some(c => c.tipo === 'CAMPANHA_SOS');
+        const temConscienciaAmbiental = conquistas.some(c => c.tipo === 'CONSCIENCIA_AMBIENTAL');
+        const temAcaoSolidaria = conquistas.some(c => c.tipo === 'ACAO_SOLIDARIA');
 
         const temBrigadista =
           conquistas.some(
@@ -835,11 +820,22 @@ async function getHallExperiencia(req, res) {
           });
 
         }
+        if (temCampanhaSOS) {
+          medalhas.push({ icone: '🛟', titulo: 'Campanha SOS' });
+        }
+        if (temConscienciaAmbiental) {
+          medalhas.push({ icone: '🌿', titulo: 'Consciência Ambiental' });
+        }
+        if (temAcaoSolidaria) {
+          medalhas.push({ icone: '🤲', titulo: 'Ação Solidária' });
+        }
         if (temCipa) {
 
           medalhas.push({
             icone: "♻️",
-            titulo: "Membro da CIPA"
+            titulo: "Membro da CIPA",
+            tooltip: `Membro da CIPA — ${anosCipa.join(', ')}`,
+            anos: anosCipa
           });
 
         }
@@ -863,11 +859,15 @@ async function getHallExperiencia(req, res) {
           });
 
         }
-        if (destaqueMes) {
+        const mesesPremiados = new Set();
+        for (const premio of conquistas.filter(c => c.tipo === 'DESTAQUE_MES')) {
+          const competencia = String(premio.data).slice(0, 7);
+          if (mesesPremiados.has(competencia)) continue;
+          mesesPremiados.add(competencia);
 
           const data =
             new Date(
-              destaqueMes.data
+              `${premio.data}T12:00:00`
             );
 
           const nomeMes =
@@ -878,6 +878,7 @@ async function getHallExperiencia(req, res) {
           medalhas.push({
 
             icone: "🏅",
+            data: premio.data,
 
             titulo:
               `Funcionário do Mês - ${nomeMes}/${data.getFullYear()}`
@@ -1327,7 +1328,7 @@ async function getHallExperiencia(req, res) {
           }
 
         }
-        if (temCipa) {
+        if (cipaAnoAtual) {
 
           classeCard = classeCard + " " +
             'card-cipa';
@@ -1339,6 +1340,20 @@ async function getHallExperiencia(req, res) {
             'card-brigadista';
 
         }
+
+        const campanhaSOSAtiva = conquistas.some(conquista => {
+          if (conquista.tipo !== 'CAMPANHA_SOS') return false;
+          const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(conquista.data || '');
+          if (!partes) return false;
+          const [, ano, mes, dia] = partes.map(Number);
+          const inicio = new Date(ano, mes - 1, dia);
+          if (inicio.getFullYear() !== ano || inicio.getMonth() !== mes - 1 || inicio.getDate() !== dia) return false;
+          if (inicio.getFullYear() !== hoje.getFullYear() || inicio > hoje) return false;
+          const limite = new Date(ano, mes - 1 + 6, 1);
+          const ultimoDia = new Date(limite.getFullYear(), limite.getMonth() + 1, 0).getDate();
+          limite.setDate(Math.min(dia, ultimoDia));
+          return hoje < limite;
+        });
 
         // =====================================
         // TÍTULO
@@ -1409,6 +1424,9 @@ async function getHallExperiencia(req, res) {
           temComprasEstrategicas ? "Compras Estratégicas" : null,
           temDocumentadorTecnico ? "Documentador Técnico" : null,
           temCipa ? "Membro da CIPA" : null,
+          temCampanhaSOS ? "Campanha SOS" : null,
+          temConscienciaAmbiental ? "Consciência Ambiental" : null,
+          temAcaoSolidaria ? "Ação Solidária" : null,
           temBrigadista ? "Brigadista" : null,
           temInovador ? "Inovador RTW" : null,
           temEspEquipe ? "Espírito de Equipe" : null,
@@ -1423,8 +1441,8 @@ async function getHallExperiencia(req, res) {
           temSolucaoInteligente ? "Solução Inteligente" : null
         ].filter(Boolean));
 
-        if (destaqueMes) {
-          const data = new Date(destaqueMes.data);
+        for (const premio of conquistas.filter(c => c.tipo === 'DESTAQUE_MES')) {
+          const data = new Date(`${premio.data}T12:00:00`);
           titulosManuais.add(
             `Funcionário do Mês - ${meses[data.getMonth()]}/${data.getFullYear()}`
           );
@@ -1448,6 +1466,7 @@ async function getHallExperiencia(req, res) {
           titulo,
 
           classeCard,
+          campanha_sos_ativa: campanhaSOSAtiva,
 
           proximoMarco,
 
@@ -1555,7 +1574,8 @@ async function removerConquista(
       await ColabService
         .removerConquista(
           req.params.idColaborador,
-          req.params.tipo
+          req.params.tipo,
+          req.query.competencia
         );
 
     res.json(resultado);

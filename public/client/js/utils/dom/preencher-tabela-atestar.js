@@ -1,7 +1,6 @@
 // /public/client/js/utils/dom/preencher-tabela-atestar.js
 
 import { formatarDataISO } from "../formatters/date-format.js";
-import { podeGerenciarAusencias } from "../../state/role.js";
 
 function escaparHtml(valor) {
   return String(valor ?? "")
@@ -45,18 +44,18 @@ function montarLinha(registro, { pendente = false } = {}) {
   const acao = pendente
     ? `
         <div class="atestar-pendente-acoes" role="group" aria-label="Ações para o atestado pendente">
-          <button type="button" class="atestar-pendente-acao atestar-pendente-nao-justificado" data-atestar-acao="nao-justificado" data-aprovacao-id="${escaparHtml(registro.id_aprovacao || '')}" title="Marcar como não justificada" aria-label="Marcar como não justificada">
+          <button type="button" class="atestar-pendente-acao atestar-pendente-nao-justificado" data-rh-acao="analisarFalta" data-atestar-acao="nao-justificado" data-aprovacao-id="${escaparHtml(registro.id_aprovacao || '')}" title="Marcar como não justificada" aria-label="Marcar como não justificada">
             <i class="fa-solid fa-circle-xmark"></i>
           </button>
-          <button type="button" class="atestar-pendente-acao atestar-pendente-com-atestado" data-atestar-acao="com-atestado" data-aprovacao-id="${escaparHtml(registro.id_aprovacao || '')}" title="Anexar atestado em PDF" aria-label="Anexar atestado em PDF">
+          <button type="button" class="atestar-pendente-acao atestar-pendente-com-atestado" data-rh-acao="analisarFalta" data-atestar-acao="com-atestado" data-aprovacao-id="${escaparHtml(registro.id_aprovacao || '')}" title="Anexar atestado em PDF" aria-label="Anexar atestado em PDF">
             <i class="fa-solid fa-file-circle-check"></i>
           </button>
-          <button type="button" class="atestar-pendente-acao atestar-pendente-excluir" data-atestar-acao="excluir" data-interrupcao-id="${escaparHtml(registro.id_funcInterrups)}" title="Excluir pendência" aria-label="Excluir pendência">
+          <button type="button" class="atestar-pendente-acao atestar-pendente-excluir" data-rh-acao="excluirFaltaPendente" data-atestar-acao="excluir" data-interrupcao-id="${escaparHtml(registro.id_funcInterrups)}" title="Excluir pendência" aria-label="Excluir pendência">
             <i class="fa-solid fa-trash-can"></i>
           </button>
         </div>
       `
-    : `${statusNormalizado(registro) === "reprovado" ? statusHtml(registro) : ""}${podeGerenciarAusencias() ? ' <i class="fa-solid fa-trash-can bt_excluirHistoricoAtestar" title="Excluir registro" aria-label="Excluir registro"></i>' : ""}`;
+    : `${statusNormalizado(registro) === "reprovado" ? statusHtml(registro) : ""} <i class="fa-solid fa-trash-can bt_excluirHistoricoAtestar" data-rh-acao="excluirAusencia" title="Excluir registro" aria-label="Excluir registro"></i>`;
 
   return `
     <tr data-idatestar="${escaparHtml(registro.id_funcInterrups)}">

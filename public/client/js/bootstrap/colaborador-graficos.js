@@ -87,16 +87,51 @@ export function graficoClientes(alvo, dados) {
   alvo.replaceChildren(fragmento);
 }
 
-export function graficoSemana(alvo,dados){
-  const nomes=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],contagem=nomes.map((_,i)=>dados.dias.filter(d=>d.ativo&&d.semana===i).length);
-  const svg=svgEl('svg',{viewBox:'0 0 320 155',role:'img','aria-label':'Dias com OS por dia da semana em '+dados.ano});
-  const max=Math.max(1,...contagem);
+export function graficoSemana(alvo, dados, comparacoes = []) {
+  const nomes = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const series = [dados, ...comparacoes].map(serie => {
+    const contagem = Array(7).fill(0);
+    for (const dia of serie.dias) {
+      if (dia.ativo) contagem[dia.semana]++;
+    }
+    return { nome: serie.nome, cor: serie.cor, contagem };
+  });
+  const comparando = series.length > 1;
+  const svg = svgEl('svg', {
+    viewBox: '0 0 320 155',
+    role: 'img',
+    'aria-label': 'Dias com OS por dia da semana em ' + dados.ano + (comparando ? ' · ' + series.map(serie => serie.nome).join(', ') : '')
+  });
+  const max = Math.max(1, ...series.flatMap(serie => serie.contagem));
+  const espaco = 2;
+  const larguraBarra = Math.min(25, Math.floor((38 - espaco * (series.length - 1)) / series.length));
+  const larguraGrupo = (larguraBarra + espaco) * series.length - espaco;
+
   svg.append(svgEl('line',{x1:10,x2:310,y1:127,y2:127,class:'co-grid'}));
-  contagem.forEach((valor,i)=>{
-    const h=valor/max*90,x=16+i*43,y=127-h;
-    const barra=svgEl('rect',{x,y,width:25,height:h,rx:3,class:i>=5?'co-semana-barra fim-semana':'co-semana-barra'});
-    barra.append(svgEl('title',{},nomes[i]+': '+valor+' dias com OS'));
-    svg.append(barra,svgEl('text',{x:x+12.5,y:y-6,'text-anchor':'middle',class:'co-axis'},valor),svgEl('text',{x:x+12.5,y:146,'text-anchor':'middle',class:'co-axis'},nomes[i]));
+  nomes.forEach((dia, indiceDia) => {
+    const centro = 28.5 + indiceDia * 43;
+    series.forEach((serie, indiceSerie) => {
+      const valor = serie.contagem[indiceDia];
+      const altura = valor / max * 90;
+      const x = centro - larguraGrupo / 2 + indiceSerie * (larguraBarra + espaco);
+      const y = 127 - altura;
+      const barra = svgEl('rect', {
+        x, y, width: larguraBarra, height: altura, rx: Math.min(3, larguraBarra / 4),
+        class: indiceDia >= 5 ? 'co-semana-barra fim-semana' : 'co-semana-barra'
+      });
+      if (comparando) barra.style.fill = serie.cor;
+      const item = svgEl('g');
+      item.append(
+        svgEl('title', {}, `${serie.nome ? serie.nome + ' · ' : ''}${dia}: ${valor} ${valor === 1 ? 'dia' : 'dias'} com OS`),
+        barra,
+        svgEl('text', {
+          x: x + larguraBarra / 2, y: y - 6, 'text-anchor': 'middle',
+          class: comparando ? 'co-axis co-semana-valor-comparado' : 'co-axis'
+        }, valor)
+      );
+      svg.append(item);
+    });
+    svg.append(svgEl('text', { x: centro, y: 146, 'text-anchor': 'middle', class: 'co-axis' }, dia));
   });
   alvo.replaceChildren(svg);
 }

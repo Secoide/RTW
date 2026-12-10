@@ -93,6 +93,7 @@
 #colaborador .co-semana{grid-column:5/7}
 #colaborador .co-semana-barra{fill:var(--co-blue);opacity:.75}
 #colaborador .co-semana-barra.fim-semana{fill:var(--co-green)}
+#colaborador .co-semana-valor-comparado{font-size:8px}
 @media(max-width:900px){#colaborador .co-graficos{grid-template-columns:1fr;grid-template-rows:180px 160px 170px 170px}#colaborador :is(.co-mensal,.co-clientes,.co-mapa,.co-semana){grid-column:1/-1}}
 @media(max-width:540px){#colaborador .co-graficos{grid-template-rows:190px 170px 150px 170px}}
 

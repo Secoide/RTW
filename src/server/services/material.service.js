@@ -101,8 +101,12 @@ async function obterDestinoListaOS(id) {
   return lista ? { id: lista.id, id_os: lista.id_os } : null;
 }
 
-async function listarListasEstoque() {
-  return await MaterialOSModel.getListasEstoque();
+async function listarListasEstoque(usuario) {
+  const [listas, contexto] = await Promise.all([
+    MaterialOSModel.getListasEstoque(), MaterialOSModel.buscarContextoSetorUsuario(usuario?.id || null)
+  ]);
+  const dados = await require('../models/material-separacao.model').enriquecerListas(listas);
+  return dados.map(lista => ({ ...lista, pode_separar: permissoesLista(lista, usuario, contexto).pode_separar }));
 }
 
 async function listarListasConferencia() {
@@ -358,7 +362,17 @@ async function deletarMaterialOS(id) {
 }
 
 async function deletarListaOS(id) {
-  return await MaterialOSModel.deleteLista(id);
+  const exclusao = await MaterialOSModel.deleteLista(id);
+  if (!exclusao) return false;
+
+  for (const idVariacao of exclusao.variacoes) {
+    try {
+      await MaterialModel.recalcularValorOrcamentoVariacao(idVariacao);
+    } catch (erro) {
+      console.warn('Falha ao recalcular o orçamento após excluir a lista:', erro.message);
+    }
+  }
+  return true;
 }
 
 async function deletarVariacaoMaterial(id) {
@@ -395,6 +409,8 @@ module.exports = {
 
   atualizarMaterialOS,
   atualizarConferenciaMaterialOS,
+  solicitarConferenciaLista: MaterialOSModel.solicitarConferenciaLista,
+  concluirConferenciaLista: MaterialOSModel.concluirConferenciaLista,
   atualizarVariacao,
   atualizarCatalogoVariacao,
   atualizarListaOS,

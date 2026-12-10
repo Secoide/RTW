@@ -1,3 +1,5 @@
+import { podeAcaoProgramacao } from "../../state/role.js";
+
 /**
  * Renderiza lista de colaboradores disponíveis em um container
  * @param {Array} colaboradores - lista vinda do service
@@ -44,7 +46,7 @@ export function renderColaboradoresDisponiveis(colaboradores, container = ".p_co
 
     return `
       <div class="colaborador ${classeMotivo} ${aniver} areaRestrita"
-           draggable="true"
+           draggable="${podeAcaoProgramacao('editar')}"
            data-status="${classeMotivo}"
            data-falta-indevida-pendente="${faltaIndevidaPendente ? 1 : 0}"
            data-id="${idFunc}"
@@ -53,7 +55,7 @@ export function renderColaboradoresDisponiveis(colaboradores, container = ".p_co
            title="${statusExame}"
            style="visibility: ${display}"></i>
         <p class="nome ${cargo} areaRestrita" title="${nomecompleto}">${nome}</p>
-        <i class="bt_tirarColab fa-solid fa-x"></i>
+        <i class="bt_tirarColab fa-solid fa-x" data-programacao-acao="excluir"></i>
         <p class="ocupadoEmOS areaRestrita"></p>
       </div>
     `;
@@ -163,12 +165,12 @@ export function renderOSComColaboradores(ordens, container = ".painelDia", opcoe
 
         return `
           <div class="colaborador ${aniver} areaRestrita ${supervisor} status-integracao-${(status_integracao || "").toString().toLowerCase()}"
-               draggable="true"
+               draggable="${podeAcaoProgramacao('editar')}"
                data-id="${idFunc}" data-nome="${nome}" data-idnaos="${idNaOS}"
                data-falta-indevida-pendente="${Number(falta_indevida_pendente) === 1 ? 1 : 0}">
             <i class="${iconeClass} fa-solid fa-circle areaRestrita" title="${statusExame}"></i>
             <p class="nome ${cargo} areaRestrita" title="${nomeCompleto}">${nome}</p>
-            <i class="bt_tirarColab fa-solid fa-x areaRestrita"></i>
+            <i class="bt_tirarColab fa-solid fa-x areaRestrita" data-programacao-acao="excluir"></i>
             <p class="ocupadoEmOS areaRestrita"></p>
           </div>
         `;
@@ -178,7 +180,7 @@ export function renderOSComColaboradores(ordens, container = ".painelDia", opcoe
     // 🔹 Rodapé da OS
     html += `
         <div class="buscarColab">
-          <input type="text" title="Buscar colaborador" placeholder="Buscar...">
+          <input type="text" data-programacao-acao="editar" data-programacao-campo title="Alocar colaborador" placeholder="Buscar...">
         </div>
       </div>
       <div class="p_infoAcoes">
@@ -186,7 +188,7 @@ export function renderOSComColaboradores(ordens, container = ".painelDia", opcoe
           <i class="fa-solid fa-people-group"></i>
           <p class="lbl_total">${totalColab}</p>
           ${iconesComplementos}
-          <i class="bt_exportDados fa-solid fa-file-export" title="Exportar dados dos colaboradores"></i>
+          <i class="bt_exportDados fa-solid fa-file-export" data-programacao-acao="exportar" title="Exportar dados dos colaboradores"></i>
         </div>
 
         <div class="p_statusOS">
@@ -194,7 +196,7 @@ export function renderOSComColaboradores(ordens, container = ".painelDia", opcoe
         </div>
 
         <div class="p_btAcoes">
-          <i class="bt_prioridade fa-solid fa-flag" title="Prioridade: Normal"></i>
+          <i class="bt_prioridade fa-solid fa-flag" data-programacao-acao="editar" title="Prioridade: Normal"></i>
           <i class="icone-olho fa-solid fa-eye" title="Mostrar/Esconder colaboradores"></i>
         </div>
       </div>
@@ -316,7 +318,7 @@ export async function atualizarStatusDia(painelDia) {
     }
     if (icon.length == 0) {
       htmlStatus =
-        `<div class="iconeStatusDia" title="Programação não finalizada.">
+        `<div class="iconeStatusDia" data-programacao-acao="finalizarDia" title="Programação não finalizada.">
                 <i class="fa-solid fa-file-signature"></i>
             </div>`;
       addDiv.append(htmlStatus);
@@ -327,12 +329,12 @@ export async function atualizarStatusDia(painelDia) {
 
     if (statuss === 1) {
       htmlStatus =
-        `<div class="iconeStatusDia" title="Programação Liberada!">
+        `<div class="iconeStatusDia" data-programacao-acao="finalizarDia" title="Programação Liberada!">
                     <i class="fa-solid fa-file-circle-check"></i>
                 </div>`;
     } else {
       htmlStatus =
-        `<div class="iconeStatusDia" title="Programação não finalizada.">
+        `<div class="iconeStatusDia" data-programacao-acao="finalizarDia" title="Programação não finalizada.">
                     <i class="fa-solid fa-file-signature"></i>
                 </div>`;
     }

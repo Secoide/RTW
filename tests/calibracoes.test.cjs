@@ -82,7 +82,123 @@ test('certificate editing requires tenant ownership and validates dates before u
  assert.equal(changes.length,1);assert.equal(changes[0].s,8);assert.equal(changes[0].id,'cert');assert.equal(changes[0].c.data_recalibracao,'2028-11-10');assert.equal(changes[0].c.numero,'A-12');
  assert.deepEqual(original,{id:'cert',arquivo_path:'8/e/cert.pdf',compartilhamento:'token'});
 });
-function front(){const c={Intl,Date,URL,console};vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'public/client/js/bootstrap/calibracoes-init.js'),'utf8').replace(/export /g,''),c);return c;}
+function front(){const c={Intl,Date,URL,console};vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'public/client/js/bootstrap/calibracoes-init.js'),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,''),c);return c;}
+
+function medidorPlanejado(id, vencimento, extras = {}) {
+  return {id,nome:'Analisador de Energia',modelo:id,ativo:1,
+    historico:vencimento?[{data_calibracao:'2025-11-27',data_recalibracao:vencimento}]:[],...extras};
+}
+
+test('sugere envios em sequência para o mesmo grupo, por ordem de vencimento e com reserva válida', () => {
+  const {sugerirRecalibracoes} = front();
+  const a=medidorPlanejado('a','2027-05-11'),b=medidorPlanejado('b','2027-05-11',{nome:' ANALISADOR  DE ENERGIA '});
+  const avulso=medidorPlanejado('c','2027-05-11',{nome:'Alicate'});
+  const arquivado=medidorPlanejado('d','2026-12-01',{ativo:0});
+  const propostas=sugerirRecalibracoes([b,a,avulso,arquivado],'2026-11-27');
+  assert.equal(propostas.size,3);
+  assert.equal(propostas.get('a').envio,'2026-11-27');
+  assert.equal(propostas.get('a').retorno,'2026-12-27');
+  assert.equal(propostas.get('a').reserva,b);
+  assert.ok(propostas.get('b').envio>=propostas.get('a').retorno);
+  assert.equal(propostas.get('b').retorno,'2027-05-11');
+  assert.equal(propostas.get('b').reserva,a);
+  assert.ok(propostas.get('b').intervalo.dias<propostas.get('b').intervalo.meta);
+  assert.equal(propostas.get('c').envio,'2027-04-11');
+  assert.equal(propostas.get('c').reserva,undefined);
+  assert.equal(propostas.get('c').intervalo,undefined);
+  assert.equal(propostas.get('c').lote,propostas.get('b').lote);
+});
+
+test('medidores avulsos entram no mesmo lote antes do vencimento e sem cálculo de alternância', () => {
+  const {sugerirRecalibracoes} = front();
+  const a=medidorPlanejado('a','2027-01-31',{nome:'Alicate'});
+  const b=medidorPlanejado('b','2027-02-15',{nome:'Multímetro'});
+  const propostas=sugerirRecalibracoes([a,b],'2026-11-27');
+  assert.equal(propostas.get('a').envio,'2027-01-01');
+  assert.equal(propostas.get('b').envio,'2027-01-16');
+  const lote=propostas.get('a').lote;
+  assert.equal(lote,propostas.get('b').lote);
+  assert.equal(lote.envio,'2027-01-01');
+  assert.equal(lote.retorno,'2027-01-31');
+  for(const {id} of [a,b]){
+    assert.equal(propostas.get(id).reserva,undefined);
+    assert.equal(propostas.get(id).intervalo,undefined);
+  }
+});
+
+test('medidor avulso vencido ou sem certificado recebe envio imediato e prazo curto pede revisão', () => {
+  const {sugerirRecalibracoes} = front();
+  const vencido=medidorPlanejado('a','2026-11-26',{nome:'Alicate'});
+  const semValidade=medidorPlanejado('b',null,{nome:'Luva'});
+  const proximo=medidorPlanejado('c','2026-12-01',{nome:'Multímetro'});
+  const agendado=medidorPlanejado('d','2027-01-01',{nome:'Hipot',historico:[{data_calibracao:'2026-12-01',data_recalibracao:'2027-12-01'}]});
+  const arquivado=medidorPlanejado('e','2026-11-01',{nome:'Fasímetro',ativo:0});
+  const propostas=sugerirRecalibracoes([vencido,semValidade,proximo,agendado,arquivado],'2026-11-27');
+  assert.equal(propostas.get('a').vencida,true);
+  assert.equal(propostas.get('a').envio,'2026-11-27');
+  assert.equal(propostas.get('b').envio,'2026-11-27');
+  assert.equal(propostas.get('c').envio,undefined);
+  assert.match(propostas.get('c').motivo,/ultrapassa o vencimento/);
+  assert.equal(propostas.get('d').rotuloMotivo,'Calibração agendada');
+  assert.equal(propostas.has('e'),false);
+});
+
+test('usa metade da validade como intervalo e junta frete de grupos distintos quando há margem', () => {
+  const {sugerirRecalibracoes} = front();
+  const anual=(id,nome,inicio,fim)=>medidorPlanejado(id,fim,{nome,historico:[{data_calibracao:inicio,data_recalibracao:fim}]});
+  const a=anual('a','Analisador','2026-06-30','2027-06-30'),b={...a,id:'b'};
+  const c=anual('c','Megômetro','2026-07-10','2027-07-10'),d={...c,id:'d'};
+  const propostas=sugerirRecalibracoes([a,b,c,d],'2026-10-01');
+  assert.equal(propostas.get('b').intervalo.dias,183);
+  assert.equal(propostas.get('b').intervalo.meta,183);
+  assert.equal(propostas.get('d').intervalo.dias,183);
+  const lote=propostas.get('a').lote;
+  assert.equal(lote,propostas.get('c').lote);
+  assert.equal(lote.total,2);
+  assert.equal(lote.envio,'2026-11-29');
+  assert.ok(lote.envio < propostas.get('c').envio);
+  assert.equal(new Set(lote.medidores.map(item=>item.nome)).size,2);
+  assert.equal(propostas.get('b').lote,undefined);
+  assert.equal(propostas.get('d').lote,undefined);
+});
+
+test('recupera primeiro um medidor já vencido se a única reserva cobre os dois envios', () => {
+  const {sugerirRecalibracoes} = front();
+  const vencido=medidorPlanejado('a','2026-08-15'),reserva=medidorPlanejado('b','2027-05-11');
+  const propostas=sugerirRecalibracoes([reserva,vencido],'2026-11-27');
+  assert.equal(propostas.get('a').vencida,true);
+  assert.equal(propostas.get('a').envio,'2026-11-27');
+  assert.equal(propostas.get('a').retorno,'2026-12-27');
+  assert.equal(propostas.get('a').reserva,reserva);
+  assert.equal(propostas.get('b').reserva,vencido);
+  assert.ok(propostas.get('b').envio>=propostas.get('a').retorno);
+});
+
+test('sinaliza falta de tempo ou de reserva e não usa equipamento sem validade como reserva', () => {
+  const {sugerirRecalibracoes} = front();
+  const doisPrazos=[medidorPlanejado('a','2026-12-15'),medidorPlanejado('b','2027-01-07')];
+  const unicaReserva=[medidorPlanejado('a','2027-01-07'),medidorPlanejado('b',null)];
+  const semReserva=[medidorPlanejado('a','2026-08-15'),medidorPlanejado('b',null)];
+  for(const grupo of [doisPrazos,unicaReserva,semReserva]){
+    const propostas=sugerirRecalibracoes(grupo,'2026-11-27');
+    for(const id of ['a','b']){
+      assert.equal(propostas.get(id).envio,undefined);
+      assert.match(propostas.get(id).motivo,/reserva/);
+    }
+  }
+});
+
+test('antecipa o envio para caber na validade da reserva e pede revisão para agenda já cadastrada', () => {
+  const {sugerirRecalibracoes} = front();
+  const a=medidorPlanejado('a','2027-01-01',{historico:[{data_calibracao:'2026-11-01',data_recalibracao:'2027-01-01'}]});
+  const b=medidorPlanejado('b','2027-06-01');
+  const propostas=sugerirRecalibracoes([a,b],'2026-11-27');
+  assert.equal(propostas.get('b').envio,'2027-02-01');
+  assert.equal(propostas.get('b').retorno,'2027-03-03');
+  assert.equal(propostas.get('b').reserva,a);
+  b.historico.push({data_calibracao:'2026-12-19',data_recalibracao:'2027-12-19'});
+  assert.match(sugerirRecalibracoes([a,b],'2026-11-27').get('a').motivo,/calibração agendada/);
+});
 test('expiration boundaries include today and 30 days, future calibration does not replace current',()=>{
  const c=front(),status=c.situacaoEquipamento;
  for(const [date,expected]of [['2026-10-28','vencida'],['2026-10-29','proxima'],['2026-11-28','proxima'],['2026-11-29','regular']])assert.equal(status({ativo:1,historico:[{data_calibracao:String(Number(date.slice(0,4))-1)+date.slice(4),data_recalibracao:date}]},'2026-10-29').status,expected);
@@ -98,10 +214,10 @@ test('equipment insert and initial history are atomic and import is idempotent p
  conn.query=async()=>{throw new Error('insert failed');};calls.length=0;await assert.rejects(c.module.exports.cadastrar([{equipamento:e,certificado}],7,5));assert(calls.includes('rollback'));assert.equal(calls.at(-1),'release');
 });
 
-function rotas(){
+function rotas(dependencias = {}){
  const registros=[],router={get:(p,...h)=>registros.push({metodo:'GET',p,h}),post:(p,...h)=>registros.push({metodo:'POST',p,h}),put:(p,...h)=>registros.push({metodo:'PUT',p,h}),delete:(p,...h)=>registros.push({metodo:'DELETE',p,h}),use:(...h)=>registros.push({metodo:'USE',h})};
- const multer=()=>({single:()=>()=>{}});multer.memoryStorage=()=>({});
- const ctx={module:{exports:{}},require:n=>n==='express'?{Router:()=>router}:n==='multer'?multer:n==='express-rate-limit'?()=>()=>{}:n.includes('auth.middleware')?require('../src/server/middlewares/auth.middleware'):{} ,console};
+ const multer=()=>({single:()=> (req,res,next)=>next()});multer.memoryStorage=()=>({});
+ const ctx={module:{exports:{}},require:n=>dependencias[n] || (n==='express'?{Router:()=>router}:n==='multer'?multer:n==='express-rate-limit'?()=>()=>{}:n.includes('auth.middleware')?require('../src/server/middlewares/auth.middleware'):n.endsWith('calibracoes-permissoes.service')?require('../src/server/services/calibracoes-permissoes.service'):{}),console};
  vm.runInNewContext(fs.readFileSync(path.join(root,'src/server/routes/calibracoes.routes.js'),'utf8'),ctx);return registros;
 }
 test('calibration API requires login and a contracted feature, with only token access public',()=>{
@@ -110,6 +226,90 @@ test('calibration API requires login and a contracted feature, with only token a
  for(const saas of [{modo_saas:true,empresa:{id_empresa_saas:5},recursos:[]},{modo_saas:true,empresa:null,recursos:['tool.calibracoes']},{bloqueado:true}]){res.code=0;guard.h[1]({user:{saas}},res,()=>passou=true);assert.equal(res.code,403);}
  const req={user:{saas:{modo_saas:true,empresa:{id_empresa_saas:5},recursos:['tool.calibracoes']}}};guard.h[1](req,res,()=>passou=true);assert.equal(req.calibracaoEscopo,5);
  assert.equal(r[0].p,'/publico/:token');assert(r.slice(2).every(r=>!r.p?.startsWith('/publico/')));
+});
+test('Calibrações em consulta permite abrir certificados e bloqueia todas as mutações',async()=>{
+ const chamadas=[];
+ const ferramenta={configurado:true,visualizar:true};
+ let permissoes={'menu.ferramentas':ferramenta,'tool.calibracoes':ferramenta};
+ const r=rotas({
+  '../models/permissoes.model':{listarMinhasPermissoes:async()=>permissoes},
+  '../services/calibracoes.service':new Proxy({}, {get:(_alvo,nome)=>async()=>{chamadas.push(nome);return '/certificado.pdf';}}),
+  '../services/calibracoesAlertas.service':{invalidarEscopo(){}}
+ });
+ async function chamar(rota){
+  const req={method:rota.metodo,user:{id:7,role:6},params:{id:'e'},body:{},calibracaoEscopo:0};
+  const res={statusCode:200,status(codigo){this.statusCode=codigo;return this;},json(){},set(){},redirect(codigo){this.statusCode=codigo;}};
+  const fila=[...rota.h]; const next=()=>fila.shift()?.(req,res,next);
+  await next();return res.statusCode;
+ }
+ assert.equal(await chamar(r.find(rota=>rota.metodo==='GET'&&rota.p==='/')),200);
+ assert.equal(await chamar(r.find(rota=>rota.p==='/certificados/:id/abrir')),302);
+ for(const rota of r.filter(rota=>['POST','PUT','DELETE'].includes(rota.metodo)))assert.equal(await chamar(rota),403,`${rota.metodo} ${rota.p}`);
+ assert.deepEqual(chamadas,['listar','abrir']);
+ permissoes={'menu.ferramentas':ferramenta,'tool.calibracoes':{...ferramenta,adicionar:true}};
+ assert.equal(await chamar(r.find(rota=>rota.metodo==='POST'&&rota.p==='/')),201);
+ assert.equal(await chamar(r.find(rota=>rota.metodo==='PUT'&&rota.p==='/:id')),403);
+ permissoes={'menu.ferramentas':ferramenta,'tool.calibracoes':{...ferramenta,editar:true}};
+ assert.equal(await chamar(r.find(rota=>rota.metodo==='POST'&&rota.p==='/certificados/:id/compartilhar')),200);
+ assert.equal(await chamar(r.find(rota=>rota.metodo==='DELETE'&&rota.p==='/certificados/:id')),403);
+ permissoes={'menu.ferramentas':ferramenta};
+ assert.equal(await chamar(r.find(rota=>rota.metodo==='GET'&&rota.p==='/')),200);
+ for(const rota of r.filter(rota=>['POST','PUT','DELETE'].includes(rota.metodo)))assert.equal(await chamar(rota),403,`${rota.metodo} ${rota.p}`);
+});
+
+test('o setor define a visibilidade e as ações de alteração vêm do usuário', async () => {
+ const politica=require('../src/server/services/calibracoes-permissoes.service');
+ const leitura={visualizar:'1',adicionar:'0',editar:'0',excluir:'0'};
+ const escrita={visualizar:1,adicionar:1,editar:1,excluir:1};
+ const negada={...leitura,visualizar:0};
+ const banco={async query(sql,parametros){
+  if(sql.includes('SELECT f.id, f.cargo')){
+   assert.match(sql,/COALESCE\(f\.idsetor, NULLIF\(c\.idsetor, 0\)\) AS setor/);
+   return [[{id:123,cargo:5,setor:7,nivel_cargo:6,nivel_setor:1}]];
+  }
+  if(sql.includes("WHERE (tipo_alvo = 'setor'")){
+   assert.deepEqual(Array.from(parametros),[7,5,123]);
+   return [[
+    {recurso:'menu.ferramentas',tipo:'setor',...leitura},
+    {recurso:'tool.calibracoes',tipo:'setor',...leitura},
+    {recurso:'tool.calibracoes',tipo:'cargo',...escrita},
+    {recurso:'tool.calibracoes',tipo:'usuario',...negada,editar:1},
+    {recurso:'menu.rh',tipo:'cargo',...escrita},
+    {recurso:'menu.rh',tipo:'setor',...leitura},
+    {recurso:'menu.programacao',tipo:'setor',...leitura},
+    {recurso:'menu.programacao',tipo:'usuario',...escrita},
+    {recurso:'menu.estoque',tipo:'usuario',...negada},
+    {recurso:'menu.estoque',tipo:'setor',...escrita},
+    {recurso:'menu.projetos',tipo:'usuario',...escrita},
+    {recurso:'menu.projetos',tipo:'setor',...negada},
+    {recurso:'menu.gestao',tipo:'cargo',...leitura},
+    {recurso:'menu.gestao',tipo:'usuario',...escrita},
+    {recurso:'menu.ferias',tipo:'usuario',...escrita}
+   ]];
+  }
+  return [[]];
+ }};
+ const ctx={module:{exports:{}},require:n=>n.includes('config/db')?banco:{
+  setorColaboradorSQL:'COALESCE(f.idsetor, NULLIF(c.idsetor, 0))',garantirColunaSetorColaborador:async()=>{}
+ }};
+ vm.runInNewContext(fs.readFileSync(path.join(root,'src/server/models/permissoes.model.js'),'utf8'),ctx);
+ const permissoes=await ctx.module.exports.listarMinhasPermissoes(123);
+ assert.equal(permissoes['tool.calibracoes'].prioridade,3);
+ assert.deepEqual(politica.listarAcoesCalibracoes({id:123,role:6},permissoes),{
+  visualizar:true,adicionar:false,editar:true,excluir:false,exportar:true
+ });
+ assert.equal(permissoes['menu.programacao'].editar,true);
+ assert.equal(permissoes['menu.rh'].visualizar,true);
+ assert.equal(permissoes['menu.rh'].editar,false);
+ assert.equal(permissoes['menu.estoque'].visualizar,true);
+ assert.equal(permissoes['menu.estoque'].editar,false);
+ assert.equal(permissoes['menu.projetos'].visualizar,false);
+ assert.equal(permissoes['menu.projetos'].editar,false);
+ assert.equal(permissoes['menu.gestao'].prioridade,2);
+ assert.equal(permissoes['menu.gestao'].editar,true);
+ assert.equal(permissoes['menu.ferias'].prioridade,1);
+ assert.equal(permissoes['menu.ferias'].editar,true);
+ assert.equal(permissoes['menu.materiais'],undefined);
 });
 test('owner automatically synchronizes Calibrações and renders its contract checkbox',async()=>{
  const nodes=new Map(),calls=[];const node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:''});return nodes.get(id);};

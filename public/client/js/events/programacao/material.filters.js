@@ -3,7 +3,21 @@ import { aplicarFiltros } from "../../services/filter/material.filter.js";
 import { renderTabela } from "../../utils/dom/material-render.js";
 import { atualizarResumo } from "../../utils/dom/material-resumo.js";
 
+const FILTROS_OCULTACAO = [
+  { seletor: "#chkOcultarAtendidos", chave: "ocultarAtendidosMaterial", padrao: true },
+  { seletor: "#chkOcultarComprados", chave: "ocultarCompradosMaterial", padrao: false }
+];
+
 export function initMaterialFilters() {
+  for (const { seletor, chave, padrao } of FILTROS_OCULTACAO) {
+    const salvo = localStorage.getItem(chave);
+    $(seletor).prop("checked", salvo === null ? padrao : salvo === "true");
+    $(document).off("change.materialOcultacao", seletor)
+      .on("change.materialOcultacao", seletor, function () {
+        localStorage.setItem(chave, String(this.checked));
+        renderTabela(aplicarFiltros());
+      });
+  }
 
   $(document).on("click", ".filtros-status button", function () {
 

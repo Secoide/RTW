@@ -25,8 +25,10 @@ test('empates compartilham posição e o ranking admite pontos negativos',()=>{
 test('ano inválido é recusado antes de consultar o banco',async()=>{let chamadas=0;const s=servico({carregarBase:()=>{chamadas++;}});await assert.rejects(()=>s.obterRanking('abc'),e=>e.status===400);await assert.rejects(()=>s.obterRanking('1900'),e=>e.status===400);assert.equal(chamadas,0);});
 test('consulta em lote filtra Produção, desligados e apenas faltas aprovadas',async()=>{
  const chamadas=[];const db={query:async(sql)=>{chamadas.push([sql]);return [[{id:1,nome:'Ana'},{id:2,nome:'Bruno'}]];},execute:async(sql,args)=>{chamadas.push([sql,args]);return [[]];}};
- const ctx=vm.createContext({require:n=>n.includes('feriados')?{listarFeriados:async()=>[]}:db,module:{exports:{}},console});vm.runInContext(fs.readFileSync(path.join(raiz,'src/server/models/colaboradorRanking.model.js'),'utf8'),ctx);await ctx.module.exports.carregarBase(2026);
- assert.equal(chamadas.length,3);assert(chamadas[0][0].includes('c.idsetor = 1'));assert(chamadas[0][0].includes("'demissional'"));assert(chamadas[1][0].includes('SELECT DISTINCT'));assert(chamadas[2][0].includes("status = 'aprovado'"));assert.deepEqual(Array.from(chamadas[1][1]),[1,2,'2026-01-01','2027-01-01']);
+ const carregar=arquivo=>{const ctx=vm.createContext({require:n=>n.includes('feriados')?{listarFeriados:async()=>[]}:n.includes('colaborador-setor')?setor:db,module:{exports:{}},console});vm.runInContext(fs.readFileSync(path.join(raiz,'src/server/models',arquivo),'utf8'),ctx);return ctx.module.exports;};
+ const setor=carregar('colaborador-setor.model.js');
+ await carregar('colaboradorRanking.model.js').carregarBase(2026);
+ assert.equal(chamadas.length,4);assert.match(chamadas[0][0],/SHOW COLUMNS FROM funcionarios/);assert(chamadas[1][0].includes('COALESCE(f.idsetor, NULLIF(c.idsetor, 0)) = 1'));assert(chamadas[1][0].includes("'demissional'"));assert(chamadas[2][0].includes('SELECT DISTINCT'));assert(chamadas[3][0].includes("status = 'aprovado'"));assert.deepEqual(Array.from(chamadas[2][1]),[1,2,'2026-01-01','2027-01-01']);
 });
 
 test('afastamento não desconta pontos nem conta como dia útil sem OS, mesmo sobreposto a falta',()=>{

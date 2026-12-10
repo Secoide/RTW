@@ -32,9 +32,7 @@ export async function carregarOS() {
   lista
     .filter(os => os.statuss != 4)
     .forEach(os => {
-      $cbx.append(
-        `<option value="${os.id_OSs}">OS ${os.id_OSs} - ${os.descricao}</option>`
-      );
+      $cbx.append($("<option>").val(os.id_OSs).text(`OS ${os.id_OSs} - ${os.descricao}`));
     });
 
   const osFocoEncontrada = lista.find(os => String(os.id_OSs) === osFoco);

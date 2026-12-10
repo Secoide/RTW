@@ -1,4 +1,5 @@
 import { getSocket } from "./socket-service.js";
+import { podeAcaoProgramacao } from "../../state/role.js";
 import { atualizarPainel, atualizarPainelOS, aplicarPaginacaoOSProgramacao } from "../../utils/dom/atualizar-painel.js";
 
 function notificarSessaoExpirada() {
@@ -50,6 +51,7 @@ async function sessaoAtiva() {
 // ENVIO PARA O SERVIDOR
 // =============================
 export async function alocarColaboradores(osID, dataDia, nomes) {
+  if (!podeAcaoProgramacao('editar')) return false;
   const socket = getSocket();
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     notificarFalhaSocket("Sem conexao com o servidor. A programacao nao foi salva.");
@@ -70,6 +72,7 @@ export async function alocarColaboradores(osID, dataDia, nomes) {
 }
 
 export async function transferirColaboradores(colaboradores, datas) {
+  if (!podeAcaoProgramacao('editar')) return false;
   const socket = getSocket();
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     notificarFalhaSocket("Sem conexao com o servidor. A transferencia nao foi salva.");
@@ -89,6 +92,7 @@ export async function transferirColaboradores(colaboradores, datas) {
 }
 
 export async function removerColaboradores(osID, dataDia, ids) {
+  if (!podeAcaoProgramacao('editar')) return false;
   const socket = getSocket();
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     notificarFalhaSocket("Sem conexao com o servidor. A remocao nao foi salva.");
@@ -111,6 +115,7 @@ export async function removerColaboradores(osID, dataDia, ids) {
 }
 
 export async function excluirColaboradorDaOS(osID, idColaborador, idNaOS, dataDia) {
+  if (!podeAcaoProgramacao('excluir')) return false;
   const socket = getSocket();
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     notificarFalhaSocket("Sem conexao com o servidor. A exclusao nao foi salva.");
@@ -214,10 +219,10 @@ function adicionarColaboradorNaOS(idColab, nome, $destinoOS) {
     $novo.find(".ocupadoEmOS div").remove();
   } else {
     $novo = $(`
-      <div class="colaborador areaRestrita" draggable="true" data-id="${idColab}" data-nome="${nome || ""}">
+      <div class="colaborador areaRestrita" draggable="${podeAcaoProgramacao('editar')}" data-id="${idColab}" data-nome="${nome || ""}">
         <i class="exame_ok fa-solid fa-circle areaRestrita" title="Exames em dia"></i>
         <p class="nome areaRestrita" title="${nome || ""}">${nome || ""}</p>
-        <i class="bt_tirarColab fa-solid fa-x areaRestrita"></i>
+        <i class="bt_tirarColab fa-solid fa-x areaRestrita" data-programacao-acao="excluir"></i>
         <p class="ocupadoEmOS areaRestrita"></p>
       </div>
     `);
@@ -230,7 +235,7 @@ function adicionarColaboradorNaOS(idColab, nome, $destinoOS) {
     .attr("data-nome", nome || $novo.data("nome") || "");
 
   if (!$novo.find(".bt_tirarColab").length) {
-    $novo.append('<i class="bt_tirarColab fa-solid fa-x areaRestrita"></i>');
+    $novo.append('<i class="bt_tirarColab fa-solid fa-x areaRestrita" data-programacao-acao="excluir"></i>');
   }
 
   const $lista = $destinoOS.find(".p_colabs").first();
@@ -378,13 +383,14 @@ export function handlePrioridadeOS({ osID, prioridade }) {
 
   if (prioridade) {
     $os.addClass('prioridade-alta fixadaPorPrioridade');
-    $icon.addClass('alta').attr('title', 'Prioridade: Alta');
+    $icon.addClass('alta');
     localStorage.setItem("prioridade_OS_" + osID, 'prioridade-alta');
   } else {
     $os.removeClass('prioridade-alta fixadaPorPrioridade');
-    $icon.removeClass('alta').attr('title', 'Sem prioridade');
+    $icon.removeClass('alta');
     localStorage.removeItem("prioridade_OS_" + osID);
   }
+  $icon.not('[aria-disabled="true"]').attr('title', prioridade ? 'Prioridade: Alta' : 'Sem prioridade');
 
   $('.painelDia').each(function () {
     atualizarPainel($(this));

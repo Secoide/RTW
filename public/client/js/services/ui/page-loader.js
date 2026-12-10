@@ -7,6 +7,7 @@ import { initHome } from "../../bootstrap/home-init.js";
 import { initMaterial } from "../../bootstrap/material-init.js";
 import { initMateriais } from "../../bootstrap/materiais-init.js";
 import { initEstoque } from "../../bootstrap/estoque-init.js";
+import { initFluxoGeralMaterial, limparFluxoGeralMaterial } from "../../bootstrap/fluxo-geral-material-init.js";
 import { initGuia } from "../../bootstrap/guia-init.js";
 import { initFerramentas } from "../../bootstrap/ferramentas-init.js";
 import { initSpda } from "../../bootstrap/spda-init.js";
@@ -21,8 +22,13 @@ const PAGINA_INICIO = "/client/pages/inicio.html";
 
 // Funções de carregamento de páginas
 export function carregarPagina(pagina, opcoes = {}) {
+  if (pagina === '/client/pages/fluxo-geral-material.html') {
+    window.location.assign('/fluxo-geral');
+    return;
+  }
   const conteudo = document.getElementById('conteudo');
   limparPrototipoAtributosMaterial();
+  limparFluxoGeralMaterial();
   conteudo.classList.remove('visivel');
 
   setTimeout(() => {
@@ -65,6 +71,9 @@ export function carregarPagina(pagina, opcoes = {}) {
         }
         if (pagina.includes('estoque')) {
           initEstoque();
+        }
+        if (pagina.includes('fluxo-geral-material.html')) {
+          initFluxoGeralMaterial();
         }
         if (pagina.includes('ferramentas')) {
           initFerramentas();

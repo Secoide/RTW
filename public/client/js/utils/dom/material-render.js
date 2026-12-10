@@ -1,25 +1,50 @@
-import { escapeHtml, highlightTextoSeguro } from "../material.utils.js";
+import { calcularQuantidadeFaltante, escapeHtml, highlightTextoSeguro } from "../material.utils.js";
+import { materialState as state } from "../../state/material.state.js";
+
+export function podeEditarItemLista(item) {
+  const lista = state.listasOS.find(lista => String(lista.id) === String(item.id_lista || state.listaSelecionada));
+  return lista?.status !== 'estoque' || Boolean(lista.responsavel_id &&
+    String(lista.responsavel_id) === String(sessionStorage.getItem('id_usuario')));
+}
 
 
 export function getTbody() {
   return $("#tableMaterial tbody");
 }
 
+export function contarColunasVisiveis() {
+  const colunas = document.querySelectorAll('#tableMaterial > thead > tr > th');
+  return Array.from(colunas).filter(coluna => getComputedStyle(coluna).display !== 'none').length;
+}
+
 // 🔥 render principal
 export async function renderTabela(lista) {
   const tbody = getTbody();
+  const ocultarSeparados = $("#chkOcultarAtendidos").is(":checked:enabled");
+  const ocultarComprados = $("#chkOcultarComprados").is(":checked:enabled");
+  const listaVisivel = ocultarSeparados || ocultarComprados
+    ? lista.filter(item => {
+        const total = Number(item.quantidade);
+        if (!(total > 0)) return true;
+        if (ocultarSeparados && calcularQuantidadeFaltante(total, item.quantidade_separada) === 0) return false;
+        if (!ocultarComprados) return true;
+        const { comprado, atendido } = calcularSeparacaoItem(item, total);
+        return comprado === 0 || !atendido;
+      })
+    : lista;
   tbody.empty();
 
-  $("#emptyMaterial").toggle(!lista.length);
+  $("#emptyMaterial").toggle(!listaVisivel.length);
 
-  if (!lista.length) {
+  if (!listaVisivel.length) {
+    const todosOcultos = lista.length > 0;
     tbody.append(`
       <tr class="material-empty-row">
-        <td colspan="15">
+        <td colspan="${contarColunasVisiveis()}">
           <div class="material-empty-state">
             <i class="fa-solid fa-box-open"></i>
-            <strong>Nenhum material nesta lista</strong>
-            <span>Use o botao Novo Material para adicionar itens ao fluxo.</span>
+            <strong>${todosOcultos ? "Todos os materiais foram ocultados pelos filtros" : "Nenhum material nesta lista"}</strong>
+            <span>${todosOcultos ? "Desmarque os filtros de ocultação para ver os materiais." : "Use o botão Novo Material para adicionar itens ao fluxo."}</span>
           </div>
         </td>
       </tr>
@@ -28,7 +53,7 @@ export async function renderTabela(lista) {
     return;
   }
 
-  lista.forEach(item => {
+  listaVisivel.forEach(item => {
     tbody.append(renderLinha(item));
   });
 
@@ -47,6 +72,8 @@ function reaplicarEstadoImagens() {
 
 // 🔥 render completo (SEU ORIGINAL ORGANIZADO)
 export function renderLinha(item) {
+  const podeEditar = podeEditarItemLista(item);
+  const temSugestoes = Number(state.listaVariacoes.find(material => String(material.id) === String(item.id_variacao))?.tem_relacionados) > 0;
   
   const termoBusca = $("#searchMaterial").val();
   const fornecedorSelecionado = (item.fornecedor_nome || "").toUpperCase();
@@ -57,39 +84,10 @@ export function renderLinha(item) {
     : `<i class="fa-solid fa-coins"></i>`;
 
   const total = Number(item.quantidade || 0);
-  const separado = Number(item.quantidade_separada || 0);
-  const comprado = Number(item.quantidade_comprada || 0);
-  const faltante = total - separado - comprado;
-
-  const percS = total ? (separado / total) * 100 : 0;
-  const percC = total ? (comprado / total) * 100 : 0;
-  const percF = total ? (faltante / total) * 100 : 0;
-
-  const tooltip = `
-Separado: ${separado}
-Comprado: ${comprado}
-Faltante: ${faltante}
-Total: ${total}
-`.trim();
-
-  const valorTotalporItem_MenorValor = (item.menor_valor || 0) * total;
-  const valorTotalporItem_Escolhido = (item.valor_escolhido || 0) * total;
+  const menorPreco = Number(item.menor_valor || 0);
+  const precoEscolhido = Number(item.valor_escolhido || 0);
   const valorOrcadoUnitario = Number(item.valor_orcamento_atual || 0);
   const valorOrcadoTotal = valorOrcadoUnitario * total;
-
-  const barra = `
-    <td class="col-separacao">
-      <div class="barra-wrapper" data-tooltip="${escapeHtml(tooltip)}">
-        <div class="barra">
-          <div class="barra-fill" style="
-            --s:${percS};
-            --c:${percC};
-            --f:${percF};
-          "></div>
-        </div>
-      </div>
-    </td>
-  `;
   const ehMaterialLivre = Number(item.material_livre || 0) === 1 || (!item.id_variacao && item.material_livre_descricao);
   const permiteEspecificar = Number(item.permite_referencia_lista) === 1 &&
     (ehMaterialLivre || (item.id_variacao && (!item.codigo_catalogo?.trim() || !item.fabricante_catalogo?.trim())));
@@ -137,7 +135,7 @@ Total: ${total}
         }
       </td>
 
-      ${barra}
+      <td class="col-separacao">${renderSeparacaoItem(item, total)}</td>
 
       <td class="col-fornecedor">
         <div class="fornecedor-box">
@@ -151,43 +149,9 @@ Total: ${total}
         </div>
       </td>
 
-      <td class="col-preco">
+      <td class="col-preco">${renderPrecoItem(precoEscolhido, menorPreco)}</td>
 
-        ${item.menor_valor
-          ? `<span class="preco-menor">
-              R$ ${Number(item.menor_valor).toFixed(2)}
-            </span>`
-          : "-"}
-
-        ${item.valor_escolhido
-          ? `<span class="preco-escolhido">
-              | R$ ${Number(item.valor_escolhido).toFixed(2)}
-            </span>`
-          : ""}
-
-      </td>
-
-      <td class="col-total">
-        ${item.menor_valor
-          ? (
-              item.valor_escolhido &&
-              Number(item.valor_escolhido) === Number(item.menor_valor)
-                ? `R$ ${Number(valorTotalporItem_Escolhido).toFixed(2)}`
-                : `
-                  <span class="preco-menor">
-                    R$ ${Number(valorTotalporItem_MenorValor).toFixed(2)}
-                  </span>
-                  ${item.valor_escolhido
-                    ? `<span class="preco-escolhido">
-                        | R$ ${Number(valorTotalporItem_Escolhido).toFixed(2)}
-                      </span>`
-                    : ""
-                  }
-                `
-            )
-          : "-"
-        }
-      </td>
+      <td class="col-total">${renderPrecoItem(precoEscolhido, menorPreco, total)}</td>
 
       <td class="col-oc">
         ${fornecedorSelecionado
@@ -206,23 +170,95 @@ Total: ${total}
         }
       </td>
 
+      <td class="col-conferencia">${renderConferenciaItem(item)}</td>
+
       <td class="col-acoes">
 
         <button class="separar" data-id="${item.id}" title="Separar item">
           <i class="fa-solid fa-box"></i>
         </button>
 
-        <button data-id="${item.id}" data-action="editar" title="${permiteEspecificar ? "Editar código, fabricante, quantidade e observação" : "Editar quantidade e observação"}">
+        ${!ehMaterialLivre && temSugestoes ? '<button type="button" class="material-ver-sugestoes" title="Ver sugestões de materiais" aria-label="Ver sugestões de materiais"><i class="fa-solid fa-link" aria-hidden="true"></i></button>' : ''}
+        ${podeEditar ? `<button data-id="${item.id}" data-action="editar" title="${permiteEspecificar ? "Editar código, fabricante, quantidade e observação" : "Editar quantidade e observação"}">
           <i class="fa-solid fa-pen"></i>
-        </button>
+        </button>` : ''}
 
-        <button data-id="${item.id}" data-action="apagar" title="Apagar">
+        ${podeEditar ? `<button data-id="${item.id}" data-action="apagar" title="Apagar">
           <i class="fa-solid fa-trash"></i>
-        </button>
+        </button>` : ''}
 
       </td>
     </tr>
   `;
+}
+
+function renderPrecoItem(escolhido, menor, quantidade = 1) {
+  const principal = escolhido > 0 ? escolhido : menor;
+  if (!(principal > 0)) return "-";
+
+  let nota = "";
+  if (menor > 0) {
+    if (!(escolhido > 0)) {
+      nota = '<small class="material-preco-nota">menor cotado</small>';
+    } else if (escolhido > menor) {
+      nota = `<small class="material-preco-nota">menor: <strong>${formatarMoeda(menor * quantidade)}</strong></small>`;
+    } else {
+      nota = '<small class="material-preco-nota"><strong>menor preço</strong></small>';
+    }
+  }
+
+  return `<span class="material-preco-valor">${formatarMoeda(principal * quantidade)}</span>${nota}`;
+}
+
+const formatoQuantidadeSeparacao = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+
+function calcularSeparacaoItem(item, total) {
+  const separado = Math.max(0, Number(item.quantidade_separada) || 0);
+  const comprado = Math.max(0, Number(item.quantidade_comprada) || 0);
+  const faltante = calcularQuantidadeFaltante(total, separado + comprado);
+  return {separado, comprado, faltante, atendido: total > 0 && faltante === 0};
+}
+
+function renderSeparacaoItem(item, total) {
+  if (!(total > 0)) return "-";
+
+  const {separado, comprado, faltante, atendido} = calcularSeparacaoItem(item, total);
+  const percSeparado = Math.min(100, (separado / total) * 100);
+  const percComprado = Math.min(100 - percSeparado, (comprado / total) * 100);
+  const percentual = Math.min(99, Math.round(percSeparado + percComprado));
+  const quantidade = valor => formatoQuantidadeSeparacao.format(valor);
+  const resumo = atendido
+    ? '<strong class="material-separacao-atendido"><i class="fa-solid fa-check" aria-hidden="true"></i> Atendido</strong>'
+    : `<strong>${percentual}%</strong> · falta ${quantidade(faltante)}`;
+  const detalhes = `Separado: ${quantidade(separado)}\nComprado: ${quantidade(comprado)}\nFaltante: ${quantidade(faltante)}\nTotal: ${quantidade(total)}`;
+
+  return `
+    <div class="material-separacao-resumo" title="${escapeHtml(detalhes)}">
+      <div class="material-separacao-barra" aria-hidden="true">
+        <span class="material-separacao-estoque" style="width: ${percSeparado}%"></span>
+        <span class="material-separacao-compra" style="width: ${percComprado}%"></span>
+      </div>
+      <small>${resumo}</small>
+    </div>`;
+}
+
+const formatoQuantidadeConferencia = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
+function renderConferenciaItem(item) {
+  switch (item.conferencia_status) {
+    case 'ok':
+      return '<span class="material-conferencia-resultado is-ok" role="img" title="Conferido" aria-label="Conferido"><i class="fa-solid fa-check" aria-hidden="true"></i></span>';
+    case 'faltando': {
+      const quantidade = Number(item.conferencia_faltando);
+      const total = Number.isFinite(quantidade) && quantidade > 0 ? formatoQuantidadeConferencia.format(quantidade) : '';
+      const rotulo = total ? `Quantidade faltando: ${total}` : 'Material faltando';
+      return `<span class="material-conferencia-resultado is-faltando" role="img" title="${rotulo}" aria-label="${rotulo}"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>${total}</span>`;
+    }
+    case 'nao_encontrado':
+      return '<span class="material-conferencia-resultado is-nao-encontrado" role="img" title="Não encontrado" aria-label="Não encontrado"><i class="fa-solid fa-xmark" aria-hidden="true"></i></span>';
+    default:
+      return '';
+  }
 }
 
 function renderReferenciaLista(campo, rotulo, item, permiteEspecificar, texto) {

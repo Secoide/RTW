@@ -8,6 +8,7 @@ import { open_form_AnexarEPI } from "../forms/anexarEPI.js";
 import { open_form_AnexarIntegracao } from "../forms/anexarIntegracao.js";
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
 import { formatarTelefoneParaWhatsApp } from "../../utils/formatters/number-format.js";
+import { podeAcaoRH, podeAcaoProgramacao } from "../../state/role.js";
 
 // ========================================================
 // ðŸ”§ FunÃ§Ãµes utilitÃ¡rias globais
@@ -30,6 +31,15 @@ function criarMenuContextual(e, opcoesMenu) {
     );
   };
 
+  const marcarPermissao = (elemento, item) => {
+    if (item.acaoProgramacao) elemento.attr("data-programacao-acao", item.acaoProgramacao);
+    if (item.acaoRH) elemento.attr("data-rh-acao", item.acaoRH);
+    if (item.roles) elemento.attr("data-roles", item.roles === "*" ? "*" : item.roles.join(","));
+    return elemento;
+  };
+  const podeExecutar = item => (!item.acaoRH || podeAcaoRH(item.acaoRH))
+    && (!item.acaoProgramacao || podeAcaoProgramacao(item.acaoProgramacao));
+
   opcoesMenu.forEach(item => {
     if (!item) return;
 
@@ -38,19 +48,18 @@ function criarMenuContextual(e, opcoesMenu) {
     }
 
     if (item.submenu) {
-      const option = $('<div class="opcao-menu opcao-menu-submenu"></div>')
-        .html(`${item.label}<i class="fa-solid fa-chevron-right menu-submenu-seta"></i>`)
-        .attr("data-roles", item.roles === "*" ? "*" : item.roles.join(","));
+      const option = marcarPermissao($('<div class="opcao-menu opcao-menu-submenu"></div>')
+        .html(`${item.label}<i class="fa-solid fa-chevron-right menu-submenu-seta"></i>`), item);
       const submenu = $('<div class="menu-submenu"></div>');
 
       item.submenu.forEach(subitem => {
         if (!subitem) return;
 
-        const suboption = $('<div class="opcao-menu opcao-menu-subitem"></div>')
-          .html(subitem.label)
-          .attr("data-roles", subitem.roles === "*" ? "*" : subitem.roles.join(","));
+        const suboption = marcarPermissao($('<div class="opcao-menu opcao-menu-subitem"></div>')
+          .html(subitem.label), subitem);
 
         suboption.on("click", () => {
+          if (!podeExecutar(subitem)) return;
           subitem.action?.();
           menu.remove();
         });
@@ -63,11 +72,10 @@ function criarMenuContextual(e, opcoesMenu) {
       return;
     }
 
-    const option = $('<div class="opcao-menu"></div>')
-      .html(item.label)
-      .attr("data-roles", item.roles === "*" ? "*" : item.roles.join(","));
+    const option = marcarPermissao($('<div class="opcao-menu"></div>').html(item.label), item);
 
     option.on("click", () => {
+      if (!podeExecutar(item)) return;
       item.action?.();
       menu.remove();
     });
@@ -460,12 +468,12 @@ async function abrirEditorHistoricoExames(idColab, idExame) {
           </td>
           <td class="editor-pdf-acoes">
             ${registro.possui_anexo
-          ? '<button type="button" class="bt_teste glass bt_visualizar_registro_exame" title="Visualizar PDF" aria-label="Visualizar PDF">Ver</button><button type="button" class="bt_teste glass bt_remover_anexo_exame" title="Remover PDF" aria-label="Remover PDF">Remover PDF</button>'
+          ? '<button type="button" class="bt_teste glass bt_visualizar_registro_exame" title="Visualizar PDF" aria-label="Visualizar PDF">Ver</button><button type="button" class="bt_teste glass bt_remover_anexo_exame" data-rh-acao="excluirExame" title="Remover PDF" aria-label="Remover PDF">Remover PDF</button>'
           : '<span class="sem_pdf">Sem PDF</span>'}
           </td>
           <td class="editor-exames-acoes">
-            <button type="button" class="bt_teste glass bt_salvar_registro_exame" title="Salvar alteraÃ§Ãµes" aria-label="Salvar alteraÃ§Ãµes">Salvar</button>
-            <button type="button" class="bt_teste glass bt_excluir_registro_exame" title="Excluir registro do exame" aria-label="Excluir registro do exame">Excluir</button>
+            <button type="button" class="bt_teste glass bt_salvar_registro_exame" data-rh-acao="editarExame" title="Salvar alteraÃ§Ãµes" aria-label="Salvar alteraÃ§Ãµes">Salvar</button>
+            <button type="button" class="bt_teste glass bt_excluir_registro_exame" data-rh-acao="excluirExame" title="Excluir registro do exame" aria-label="Excluir registro do exame">Excluir</button>
           </td>
         </tr>
       `).join("");
@@ -516,6 +524,7 @@ async function abrirEditorHistoricoExames(idColab, idExame) {
 
   $wrap.off("click", ".bt_remover_anexo_exame");
   $wrap.on("click", ".bt_remover_anexo_exame", async function () {
+    if (!podeAcaoRH('excluirExame')) return;
     const idfce = $(this).closest("tr").data("idfce");
 
     const result = await Swal.fire({
@@ -550,6 +559,7 @@ async function abrirEditorHistoricoExames(idColab, idExame) {
 
   $wrap.off("click", ".bt_excluir_registro_exame");
   $wrap.on("click", ".bt_excluir_registro_exame", async function () {
+    if (!podeAcaoRH('excluirExame')) return;
     const idfce = $(this).closest("tr").data("idfce");
 
     const result = await Swal.fire({
@@ -584,6 +594,7 @@ async function abrirEditorHistoricoExames(idColab, idExame) {
 
   $wrap.off("click", ".bt_salvar_registro_exame");
   $wrap.on("click", ".bt_salvar_registro_exame", async function () {
+    if (!podeAcaoRH('editarExame')) return;
     const $tr = $(this).closest("tr");
     const idfce = $tr.data("idfce");
     const fd = new FormData();
@@ -683,12 +694,12 @@ async function abrirEditorHistoricoCursos(idColab, idCurso) {
           </td>
           <td class="editor-pdf-acoes">
             ${registro.possui_anexo
-          ? '<button type="button" class="bt_teste glass bt_visualizar_registro_curso bt_visualizar_registro_exame" title="Visualizar PDF" aria-label="Visualizar PDF">Ver</button><button type="button" class="bt_teste glass bt_remover_anexo_curso bt_remover_anexo_exame" title="Remover PDF" aria-label="Remover PDF">Remover PDF</button>'
+          ? '<button type="button" class="bt_teste glass bt_visualizar_registro_curso bt_visualizar_registro_exame" title="Visualizar PDF" aria-label="Visualizar PDF">Ver</button><button type="button" class="bt_teste glass bt_remover_anexo_curso bt_remover_anexo_exame" data-rh-acao="excluirCurso" title="Remover PDF" aria-label="Remover PDF">Remover PDF</button>'
           : '<span class="sem_pdf">Sem PDF</span>'}
           </td>
           <td class="editor-exames-acoes">
-            <button type="button" class="bt_teste glass bt_salvar_registro_curso bt_salvar_registro_exame" title="Salvar alteraÃ§Ãµes" aria-label="Salvar alteraÃ§Ãµes">Salvar</button>
-            <button type="button" class="bt_teste glass bt_excluir_registro_curso bt_excluir_registro_exame" title="Excluir registro do curso" aria-label="Excluir registro do curso">Excluir</button>
+            <button type="button" class="bt_teste glass bt_salvar_registro_curso bt_salvar_registro_exame" data-rh-acao="editarCurso" title="Salvar alteraÃ§Ãµes" aria-label="Salvar alteraÃ§Ãµes">Salvar</button>
+            <button type="button" class="bt_teste glass bt_excluir_registro_curso bt_excluir_registro_exame" data-rh-acao="excluirCurso" title="Excluir registro do curso" aria-label="Excluir registro do curso">Excluir</button>
           </td>
         </tr>
       `).join("");
@@ -739,6 +750,7 @@ async function abrirEditorHistoricoCursos(idColab, idCurso) {
 
   $wrap.off("click", ".bt_remover_anexo_curso");
   $wrap.on("click", ".bt_remover_anexo_curso", async function () {
+    if (!podeAcaoRH('excluirCurso')) return;
     const idfcc = $(this).closest("tr").data("idfcc");
 
     const result = await Swal.fire({
@@ -773,6 +785,7 @@ async function abrirEditorHistoricoCursos(idColab, idCurso) {
 
   $wrap.off("click", ".bt_excluir_registro_curso");
   $wrap.on("click", ".bt_excluir_registro_curso", async function () {
+    if (!podeAcaoRH('excluirCurso')) return;
     const idfcc = $(this).closest("tr").data("idfcc");
 
     const result = await Swal.fire({
@@ -807,6 +820,7 @@ async function abrirEditorHistoricoCursos(idColab, idCurso) {
 
   $wrap.off("click", ".bt_salvar_registro_curso");
   $wrap.on("click", ".bt_salvar_registro_curso", async function () {
+    if (!podeAcaoRH('editarCurso')) return;
     const $tr = $(this).closest("tr");
     const idfcc = $tr.data("idfcc");
     const fd = new FormData();
@@ -890,15 +904,15 @@ export function initColaboradoresContextMenu(socket) {
       jaESupervisor
         ? {
           label: '<i class="fa-solid fa-star"></i> Remover Supervisor',
-          roles: [6, 7, 99], action: () => removerSupervisor(osID, dataDia, $colab)
+          acaoProgramacao: 'editar', action: () => removerSupervisor(osID, dataDia, $colab)
         }
         : {
           label: '<i class="fa-solid fa-star"></i> Tornar Supervisor',
-          roles: [6, 7, 99], action: () => definirSupervisor(fnoID, osID, dataDia, $painelOS, $colab)
+          acaoProgramacao: 'editar', action: () => definirSupervisor(fnoID, osID, dataDia, $painelOS, $colab)
         },
       {
         label: `<i class="fa-solid fa-${faltaIndevidaPendente ? "pen-to-square" : "ban"}"></i> ${faltaIndevidaPendente ? "Alterar" : "Alertar"} Falta Indevida`,
-        roles: [4, 6, 7, 99], action: () => registrarFaltaIndevida($colab, funcID, dataDia, socket, osID, fnoID)
+        acaoProgramacao: 'excluir', acaoRH: 'solicitarFaltaIndevida', action: () => registrarFaltaIndevida($colab, funcID, dataDia, socket, osID, fnoID)
       },
       ...(precisaAttIntegracao
         ? [{
@@ -909,7 +923,7 @@ export function initColaboradoresContextMenu(socket) {
       "SEPARADOR",
       {
         label: '<i class="fa-solid fa-xmark"></i> Remover da OS',
-        roles: [6, 7, 99], action: () => removerDaOS($colab, socket, osID, funcID, fnoID, dataDia)
+        acaoProgramacao: 'excluir', action: () => removerDaOS($colab, socket, osID, funcID, fnoID, dataDia)
       }
     ];
 
@@ -936,7 +950,7 @@ export function initColaboradoresContextMenu(socket) {
       "SEPARADOR",
       {
         label: `<i class="fa-solid fa-${faltaIndevidaPendente ? "pen-to-square" : "ban"}"></i> ${faltaIndevidaPendente ? "Alterar" : "Alertar"} Falta Indevida`,
-        roles: [4, 6, 7, 99],
+        acaoProgramacao: 'excluir', acaoRH: 'solicitarFaltaIndevida',
         action: () => registrarFaltaIndevida($colab, funcID, dataDia, socket)
       }
     ];
@@ -961,29 +975,29 @@ export function initColaboradoresContextMenu(socket) {
       "SEPARADOR",
       {
         label: '<i class="fa-solid fa-helmet-safety"></i> Registrar EPI',
-        roles: [5, 6, 7, 99], action: () => open_form_AnexarEPI(funcID)
+        acaoRH: 'anexarEPI', action: () => open_form_AnexarEPI(funcID)
       },
       {
         label: '<i class="fa-solid fa-stethoscope"></i> Anexar Exame',
-        roles: [4, 99], action: () => open_form_AnexarExame(funcID)
+        acaoRH: 'anexarExame', action: () => open_form_AnexarExame(funcID)
       },
       {
         label: '<i class="fa-solid fa-book"></i> Anexar Curso',
-        roles: [4, 99], action: () => open_form_AnexarCurso(funcID)
+        acaoRH: 'anexarCurso', action: () => open_form_AnexarCurso(funcID)
       },
       "SEPARADOR",
       {
         label: '<i class="fa-solid fa-ban"></i> Marcar falta',
-        roles: [4, 5, 6, 7, 99],
+        roles: "*",
         submenu: [
           {
             label: '<i class="fa-solid fa-circle-xmark"></i> Falta não justificada',
-            roles: [4, 5, 6, 7, 99],
+            acaoRH: 'registrarAusencia',
             action: () => registrarFaltaNaoJustificada(funcID, $colab)
           },
           {
             label: '<i class="fa-solid fa-file-circle-check"></i> Atestado apresentado',
-            roles: [4, 5, 6, 7, 99],
+            acaoRH: 'registrarFaltaJustificada',
             action: () => registrarFaltaJustificada(funcID)
           }
         ]
@@ -991,7 +1005,7 @@ export function initColaboradoresContextMenu(socket) {
       "SEPARADOR",
       {
         label: '<i class="fa-solid fa-user-slash"></i> Desligar colaborador',
-        roles: [4, 6, 7, 99], action: () => open_form_AnexarExame(funcID, 3)
+        acaoRH: 'desligarColaborador', action: () => open_form_AnexarExame(funcID, 3)
       }
     ];
 
@@ -1106,14 +1120,14 @@ export function initColaboradoresContextMenu(socket) {
     if (idExame !== 1) {
       opcoesMenu.push({
         label: '<i class="fa-solid fa-rotate"></i> Atualizar Exame',
-        roles: [4, 7, 99],
+        acaoRH: Number(idExame) === 3 ? 'desligarColaborador' : 'anexarExame',
         action: () => open_form_AnexarExame(idColab, idExame)
       });
     }
 
     opcoesMenu.push({
       label: '<i class="fa-solid fa-pen"></i> Editar Exame',
-      roles: [4, 7, 99],
+      acaoRH: 'editarExame',
       action: () => abrirEditorHistoricoExames(idColab, idExame)
     });
 
@@ -1121,11 +1135,11 @@ export function initColaboradoresContextMenu(socket) {
       jaEAgendado
         ? {
           label: '<i class="fa-solid fa-calendar-xmark"></i> Cancelar Exame',
-          roles: [4, 7, 99], action: () => cancelarAgendamentoExame(idFuncionarioExame)
+          acaoRH: 'editarExame', action: () => cancelarAgendamentoExame(idFuncionarioExame)
         }
         : {
           label: '<i class="fa-solid fa-calendar-days"></i> Agendar Exame',
-          roles: [4, 7, 99], action: () => open_form_AgendarExame(idColab, idFuncionarioExame)
+          acaoRH: 'editarExame', action: () => open_form_AgendarExame(idColab, idFuncionarioExame)
         },
       {
         label: '<i class="fa-solid fa-receipt"></i> Visualizar Exame',
@@ -1135,7 +1149,7 @@ export function initColaboradoresContextMenu(socket) {
       "SEPARADOR",
       {
         label: '<i class="fa-solid fa-trash"></i> Apagar Exame',
-        roles: [4, 7, 99],
+        acaoRH: 'excluirExame',
         action: () => confirmarExclusaoExame(idFuncionarioExame, idExame)
       }
     );
@@ -1156,11 +1170,11 @@ export function initColaboradoresContextMenu(socket) {
     const opcoesMenu = [
       {
         label: '<i class="fa-solid fa-rotate"></i> Atualizar Curso',
-        roles: [4, 7, 99], action: () => open_form_AnexarCurso(idColab, idCurso)
+        acaoRH: 'anexarCurso', action: () => open_form_AnexarCurso(idColab, idCurso)
       },
       {
         label: '<i class="fa-solid fa-pen"></i> Editar Curso',
-        roles: [4, 7, 99], action: () => abrirEditorHistoricoCursos(idColab, idCurso)
+        acaoRH: 'editarCurso', action: () => abrirEditorHistoricoCursos(idColab, idCurso)
       },
       {
         label: '<i class="fa-solid fa-receipt"></i> Visualizar Curso',
@@ -1192,7 +1206,7 @@ export function initColaboradoresContextMenu(socket) {
       "SEPARADOR",
       {
         label: '<i class="fa-solid fa-trash"></i> Apagar Curso',
-        roles: [4, 99],
+        acaoRH: 'excluirCurso',
         action: async () => {
           if (!idFuncionarioCurso) return;
 
@@ -1258,7 +1272,7 @@ export function initColaboradoresContextMenu(socket) {
     const opcoesMenu = [
       {
         label: '<i class="fa-solid fa-rotate"></i> Atualizar Integra&ccedil;&atilde;o',
-        roles: [4, 6, 7, 99], action: () => open_form_AnexarIntegracao(idColab, idEmpresa)
+        acaoRH: 'anexarIntegracao', action: () => open_form_AnexarIntegracao(idColab, idEmpresa)
       },
       {
         label: '<i class="fa-solid fa-receipt"></i> Visualizar Integra&ccedil;&atilde;o',
@@ -1289,7 +1303,7 @@ export function initColaboradoresContextMenu(socket) {
       },
       "SEPARADOR", {
         label: '<i class="fa-solid fa-trash"></i> Apagar Integra&ccedil;&atilde;o',
-        roles: [4, 99],
+        acaoRH: 'excluirIntegracao',
         action: async () => {
           if (!idFuncionarioIntegracao) return;
 
@@ -1380,7 +1394,7 @@ export function initColaboradoresContextMenu(socket) {
       // Somente Registrar
       opcoesMenu.push({
         label: `${icone} Registrar ${epi}`,
-        roles: [4, 5, 6, 7, 99],
+        acaoRH: 'anexarEPI',
         action: () => {
           open_form_AnexarEPI(idColab, idEPI);
         }
@@ -1389,7 +1403,7 @@ export function initColaboradoresContextMenu(socket) {
       // Somente Atualizar
       opcoesMenu.push({
         label: `${icone} Atualizar ${epi}`,
-        roles: [4, 5, 6, 7, 99],
+        acaoRH: 'anexarEPI',
         action: () => {
           open_form_AnexarEPI(idColab, idEPI);
         }
@@ -1399,13 +1413,13 @@ export function initColaboradoresContextMenu(socket) {
       opcoesMenu.push(
         {
           label: `${icone} Registrar ${epi}`,
-          roles: [4, 5, 6, 7, 99], action: () => {
+          acaoRH: 'anexarEPI', action: () => {
             open_form_AnexarEPI(idColab, idEPI);
           }
         },
         {
           label: `<i class="fa-solid fa-rotate"></i> Atualizar ${epi}`,
-          roles: [4, 5, 6, 7, 99], action: () => {
+          acaoRH: 'anexarEPI', action: () => {
             open_form_AnexarEPI(idColab, idEPI);
           }
         }
@@ -1420,7 +1434,7 @@ export function initColaboradoresContextMenu(socket) {
         "SEPARADOR",
         {
           label: '<i class="fa-solid fa-signature"></i> Solicitar Assinatura',
-          roles: [4,6, 7, 99],
+          acaoRH: 'anexarEPI',
           action: async () => {
 
             if (!idFuncionarioEPI) {
@@ -1476,7 +1490,7 @@ export function initColaboradoresContextMenu(socket) {
         ,
         {
           label: '<i class="fa-solid fa-receipt"></i> Visualizar Registros',
-          roles: [4,6, 7, 99],
+          roles: "*",
           action: async () => {
             if (!idFuncionarioEPI) return;
             try {
@@ -1507,7 +1521,7 @@ export function initColaboradoresContextMenu(socket) {
         "SEPARADOR",
         {
           label: `<i class="fa-solid fa-trash"></i> Apagar ${epi}`,
-          roles: [4, 6, 7, 99],
+          acaoRH: 'excluirEPI',
           action: async () => {
             if (!idFuncionarioEPI) return;
 

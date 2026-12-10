@@ -1,0 +1,39 @@
+<link rel="stylesheet" href="/css/fluxo-geral-material.css">
+<section id="fluxoGeralMaterial" aria-label="Fluxo geral de materiais">
+  <header class="mf-header">
+    <div><small>OPERAÇÃO / MATERIAIS</small><h1>Fluxo geral</h1></div>
+    <p id="mfResumo" aria-live="polite">Carregando listas…</p>
+    <button type="button" id="mfModoTV" title="Exibir mapa em tela cheia"><i class="fa-solid fa-expand" aria-hidden="true"></i> Modo TV</button>
+    <button type="button" id="mfAtualizar"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Atualizar</button>
+  </header>
+  <div class="mf-toolbar">
+    <label class="mf-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="mfBusca" placeholder="Buscar OS, lista ou cliente" aria-label="Buscar OS, lista ou cliente"></label>
+    <select id="mfOS" aria-label="Filtrar por OS"><option value="">Todas as OS</option></select>
+    <label class="mf-check"><input type="checkbox" id="mfSomenteAlertas"> Apenas alertas</label>
+    <button type="button" id="mfMostrarListas" aria-controls="mfPainelListas" aria-expanded="false">Listas</button>
+    <details class="mf-limits"><summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Limites</summary>
+      <div class="mf-limits-body">
+        <strong>Critérios de atenção</strong>
+        <label>Atenção após (dias)<input id="mfLimiteAtencao" type="number" min="1" max="364" value="3"></label>
+        <label>Crítico após (dias)<input id="mfLimiteCritico" type="number" min="2" max="365" value="7"></label>
+        <label>Capacidade por setor (listas)<input id="mfCapacidade" type="number" min="1" max="10000" value="10"></label>
+        <p>Limites indicativos salvos neste navegador. A carga considera todas as listas do setor, mesmo com filtros.</p>
+        <p>Prazo: atenção nos últimos 2 dias; vermelho quando vencido. Na Baia, o prazo não é aplicado às listas finalizadas.</p>
+      </div>
+    </details>
+    <span id="mfAtualizado" class="mf-updated"></span>
+  </div>
+  <p id="mfErro" class="mf-error" role="alert" hidden></p>
+  <div class="mf-workspace">
+    <section class="mf-map-panel" aria-label="Mapa dos setores">
+      <div class="mf-map-heading"><span>MAPA DOS SETORES</span><span class="mf-legend"><b class="mf-dot mf-ok"></b> Em dia <b class="mf-dot mf-attention"></b> Atenção <b class="mf-dot mf-critical"></b> Crítico</span></div>
+      <div class="mf-map-viewport"><div id="mfMapa" class="mf-map"></div></div>
+      <div class="mf-map-footer"><span>Cada caixa representa uma lista. Clique para abrir; passe o mouse para ver os detalhes.</span><span>Caixas se deslocam quando a lista muda de setor.</span></div>
+    </section>
+    <aside class="mf-queue" id="mfPainelListas" hidden>
+      <header><div><small>LISTAS POR SETOR</small><h2 id="mfFilaTitulo">Todos os setores</h2></div><button id="mfLimparSetor" type="button" title="Fechar listas" aria-label="Fechar listas"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+      <p id="mfFilaResumo" class="mf-queue-summary"></p>
+      <div id="mfListas" class="mf-listas" aria-live="polite"></div>
+    </aside>
+  </div>
+</section>

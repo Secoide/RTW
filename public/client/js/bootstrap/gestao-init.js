@@ -1393,7 +1393,7 @@ export function initGestao() {
     // ======== Criação inline ========
     async function criarNovoRegistro() {
         if (entidadeAtual === "OS") {
-            await abrirNovaOS();
+            await abrirNovaOS('gestao');
             return;
         }
         if ($tbody.find("tr.novo-registro").length) {

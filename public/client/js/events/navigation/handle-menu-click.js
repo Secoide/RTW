@@ -47,6 +47,11 @@ export function initMenuClick() {
       return;
     }
 
+    if (el.getAttribute('href') === '/fluxo-geral') {
+      window.open('/fluxo-geral', '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     document.querySelectorAll(".bt_menuP").forEach(a => a.classList.remove("ativo"));
     el.classList.add("ativo");
     el.closest(".menu-submenu")?.classList.add("aberto");

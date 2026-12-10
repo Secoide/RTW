@@ -134,8 +134,11 @@ async function marcarLida(idUsuario, idNotificacao) {
   await connection.query(`
     INSERT IGNORE INTO sistema_notificacoes_lidas
       (id_notificacao, id_usuario)
-    VALUES (?, ?)
-  `, [idNotificacao, idUsuario]);
+    SELECT id_notificacao, ?
+    FROM sistema_notificacoes
+    WHERE id_notificacao = ? AND ativo = 1
+    LOCK IN SHARE MODE
+  `, [idUsuario, idNotificacao]);
 }
 
 async function marcarTodasLidas(idUsuario) {
@@ -149,6 +152,7 @@ async function marcarTodasLidas(idUsuario) {
     WHERE ativo = 1
       AND (id_destinatario IS NULL OR id_destinatario = ?)
       AND tipo NOT IN ('aprovacao_responsavel_os', 'aprovacao_falta_indevida')
+    LOCK IN SHARE MODE
   `, [idUsuario, idUsuario]);
 }
 
@@ -164,6 +168,16 @@ async function desativarPorReferencia(referencia) {
   `, [referencia]);
 }
 
+async function excluirPorReferencia(referencia, db) {
+  const [notificacoes] = await db.query('SELECT id_notificacao FROM sistema_notificacoes WHERE referencia = ?', [referencia]);
+  const ids = notificacoes.map(notificacao => notificacao.id_notificacao);
+  if (!ids.length) return;
+
+  await db.query('SELECT id_notificacao FROM sistema_notificacoes WHERE id_notificacao IN (?) FOR UPDATE', [ids]);
+  await db.query('DELETE FROM sistema_notificacoes_lidas WHERE id_notificacao IN (?)', [ids]);
+  await db.query('DELETE FROM sistema_notificacoes WHERE id_notificacao IN (?)', [ids]);
+}
+
 module.exports = {
   garantirTabelas,
   criarGlobal,
@@ -172,5 +186,6 @@ module.exports = {
   listarNaoLidas,
   marcarLida,
   marcarTodasLidas,
-  desativarPorReferencia
+  desativarPorReferencia,
+  excluirPorReferencia
 };

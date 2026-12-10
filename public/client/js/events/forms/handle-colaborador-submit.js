@@ -1,17 +1,30 @@
 import { preencherTabelaAtestar } from "../../utils/dom/preencher-tabela-atestar.js";
-import { podeGerenciarAusencias, podeEditarDadosPessoais, podeEditarDadosProfissionais } from "../../state/role.js";
+import { aplicarPermissoes, carregarPermissoesDinamicas, podeAcaoRH, podeGerenciarAusencias, podeEditarDadosPessoais, podeEditarDadosProfissionais } from "../../state/role.js";
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
 import {
     preencherCbxSetor,
     preencherCbxCargo
 } from "./populate-combobox.js";
 
+function configurarCamposPessoais(id, contaGerenciavel) {
+    $('#formColaborador').find('input:not([type="hidden"], [type="submit"]), select, textarea').attr({
+        'data-rh-acao': id ? 'editarDadosPessoais' : 'cadastrarColaborador',
+        'data-rh-proprio': id ?? null,
+        'data-rh-desabilitar': '',
+        'data-rh-bloqueado': contaGerenciavel ? null : ''
+    });
+}
 
-export function initColabForm(idColaborador) {
-    $('#form_atestar').prop('hidden', !podeGerenciarAusencias());
-    $('#bt_editColab').prop('hidden', !podeEditarDadosPessoais(idColaborador));
-    $('#camposProfissionais').prop('disabled', !podeEditarDadosProfissionais());
-    $('#bt_editColabProf').prop('hidden', !podeEditarDadosProfissionais());
+export async function initColabForm(idColaborador, contaGerenciavel = true) {
+    await carregarPermissoesDinamicas();
+    $('#bt_editColab').prop('hidden', !idColaborador).attr('data-rh-proprio', idColaborador ?? null);
+    $('#bt_editColab, #camposProfissionais, #bt_editColabProf, #bt_excluirConta')
+        .attr('data-rh-bloqueado', contaGerenciavel ? null : '');
+    const excluirPropriaConta = Number(idColaborador) === Number(sessionStorage.getItem('id_usuario'));
+    $('#bt_excluirConta').prop('hidden', !idColaborador)
+        .attr('data-rh-bloqueado', contaGerenciavel && !excluirPropriaConta ? null : '');
+    configurarCamposPessoais(idColaborador, contaGerenciavel);
+    aplicarPermissoes($('#formColaborador').closest('.cad')[0]);
 
     $(document).off("submit.colabForm", "#form_atestar");
     $(document).off("submit.colabForm", "#formColaborador");
@@ -27,6 +40,7 @@ export function initColabForm(idColaborador) {
         try {
 
             if (botaoClicado === 'cadColab') {
+                if (!podeAcaoRH('cadastrarColaborador')) return;
 
                 const res = await $.ajax({
                     url: '/api/colaboradores/cadastrar',
@@ -65,13 +79,16 @@ export function initColabForm(idColaborador) {
 
                 // 🔹 Estado UI
                 $('#btn_upload').removeClass('hidden-inicial');
-                $('#bt_editColab').removeClass('hidden-inicial').prop('hidden', !podeEditarDadosPessoais(res.id));
-                $('#bt_cadColaborador').addClass('hidden-inicial');
+                $('#bt_editColab').removeClass('hidden-inicial').prop('hidden', false).attr('data-rh-proprio', res.id);
+                $('#bt_excluirConta').prop('hidden', false);
+                configurarCamposPessoais(res.id, contaGerenciavel);
+                aplicarPermissoes($('#formColaborador').closest('.cad')[0]);
+                $('#bt_cadColaborador').addClass('hidden-inicial').prop('disabled', true);
 
                 const $wrap = $('#formColaboradorProfissional');
 
                 await preencherCbxSetor($wrap);
-                await preencherCbxCargo('0', $wrap);
+                await preencherCbxCargo($wrap.find('#selectSetor').val(), $wrap);
 
                 // 🔹 Navegação por classe (não use .show())
                 $('[data-target=".painel_profissional"]').show();
@@ -81,7 +98,7 @@ export function initColabForm(idColaborador) {
             else if (botaoClicado === 'editColab') {
 
                 const idColaborador = $('#idColaborador').val();
-                if (!podeEditarDadosPessoais(idColaborador)) return;
+                if (!contaGerenciavel || !podeEditarDadosPessoais(idColaborador)) return;
 
                 const res = await $.ajax({
                     url: `/api/colaboradores/editar/${idColaborador}`,
@@ -131,6 +148,7 @@ export function initColabForm(idColaborador) {
     // delega o evento ao document
     $(document).on("submit.colabForm", "#form_atestar", function (e) {
         e.preventDefault();
+        if (!podeGerenciarAusencias()) return;
 
         const $form = $(this);
         const $botao = $form.find('[type="submit"]');
@@ -197,7 +215,7 @@ export function initColabForm(idColaborador) {
 
     $(document).on('submit.colabForm', '#formColaboradorProfissional', function (e) {
         e.preventDefault();
-        if (!podeEditarDadosProfissionais()) return;
+        if (!contaGerenciavel || !podeEditarDadosProfissionais()) return;
         const $form = $(this);
         const $botao = $form.find('[type="submit"], button:not([type]), #bt_editColabProf').filter(':visible').last();
 
@@ -209,7 +227,11 @@ export function initColabForm(idColaborador) {
         $botao.prop('disabled', true).addClass('salvando');
 
         // Serializa dados do form
-        const formData = $form.serialize();
+        const dados = $form.serializeArray();
+        $form.find('#selectSetor:disabled, #selectCargo:disabled').each(function () {
+            dados.push({ name: this.name, value: this.value });
+        });
+        const formData = $.param(dados);
 
         const idColaborador = $('#idColaboradorPro').val(); // pega do input hidden
         $.ajax({
@@ -247,8 +269,8 @@ export function initColabForm(idColaborador) {
                     alert(res.mensagem);
                 }
             },
-            error: function () {
-                alert('Erro ao salvar os dados profissional.');
+            error: function (xhr) {
+                alert(xhr.responseJSON?.mensagem || 'Erro ao salvar os dados profissionais.');
             },
             complete: function () {
                 $form.data('salvando', false);

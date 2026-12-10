@@ -1,11 +1,13 @@
 import { calcularValorRS, calcularScore, escapeHtml } from "../material.utils.js";
+import { contarColunasVisiveis } from "./material-render.js";
 
 export function renderTabelaFornecedores(res, idMaterial) {
+  const colunasVisiveis = contarColunasVisiveis();
 
   if (!res || !res.length) {
     return `
     <tr class="linha-fornecedores">
-      <td colspan="15">
+      <td colspan="${colunasVisiveis}">
 
         <div class="fornecedores-box vazio">
 
@@ -171,7 +173,7 @@ export function renderTabelaFornecedores(res, idMaterial) {
 
   return `
     <tr class="linha-fornecedores">
-      <td colspan="15">
+      <td colspan="${colunasVisiveis}">
 
         <div class="fornecedores-box">
           <table class="tb-fornecedores">

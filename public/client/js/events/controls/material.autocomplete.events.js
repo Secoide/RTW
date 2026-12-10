@@ -1,5 +1,6 @@
 import { materialState as state } from "../../state/material.state.js";
 import { highlightTextoSeguro } from "../../utils/material.utils.js";
+import { atualizarBotaoSugestoesLinha } from "../../components/material/material.sugestoes-lista.js";
 
 export function initMaterialAutocomplete() {
 
@@ -14,6 +15,7 @@ export function initMaterialAutocomplete() {
 
     // limpa seleção
     $linha.find("[data-field='id_variacao']").val("");
+    atualizarBotaoSugestoesLinha(null, $linha[0]);
 
     // remove box antigo
     $input.parent().find(".autocomplete-box-tabela").remove();
@@ -101,6 +103,7 @@ export function initMaterialAutocomplete() {
       $linha.find("td").eq(4).text(material.fabricante || "-");
       $linha.find("td").eq(6).text(material.unidade || "-");
       $linha.find("td").eq(8).html(renderValorOrcado(material, $linha));
+      atualizarBotaoSugestoesLinha(material, $linha[0]);
 
       box.remove();
       setTimeout(() => {

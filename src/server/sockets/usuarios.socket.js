@@ -41,11 +41,13 @@ function initUsuariosSocket(wss) {
         return;
       }
 
-      if (data.acao === "usuario_online" && data.nome) {
-        usuariosConectados.set(ws, data.nome);
+      // 🔐 O nome vem da sessão autenticada, não do que o cliente envia
+      const nomeSessao = ws.sessao?.nome;
+      if (data.acao === "usuario_online" && nomeSessao) {
+        usuariosConectados.set(ws, nomeSessao);
         atualizarTodosUsuariosOnline(wss);
-        ws.usuario = data.nome;
-        usuariosOnline.set(data.nome, ws);
+        ws.usuario = nomeSessao;
+        usuariosOnline.set(nomeSessao, ws);
         broadcastUsuarios(wss);
       }
 

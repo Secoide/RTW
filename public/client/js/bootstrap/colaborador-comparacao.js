@@ -1,20 +1,31 @@
-import { atividadeOS, graficoLinha } from './colaborador-graficos.js';
+import { atividadeOS, graficoLinha, graficoSemana } from './colaborador-graficos.js';
 
 const CORES=['#73abfa','#edaa55','#ae8fe5','#54bfa3'];
 const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 function el(tag,classe,texto){const n=document.createElement(tag);n.className=classe||'';if(texto!==undefined)n.textContent=texto;return n;}
 function icone(nome,titulo){const b=el('button','co-grafico-icone');b.type='button';b.title=titulo;b.setAttribute('aria-label',titulo);const i=el('i','fa-solid fa-'+nome);i.setAttribute('aria-hidden','true');b.append(i);return b;}
 
-export function configurarComparacao({root,linha,atividade,pessoa,colaboradores,api,signal}){
+export function configurarComparacao({root,linha,semana,atividade,pessoa,colaboradores,api,signal}){
   let selecionados=[],series=[{...atividade,nome:pessoa.nome,cor:CORES[0]}],versao=0;
   const cache=new Map();
   const acoes=el('div','co-grafico-acoes'),comparar=icone('people-arrows','Comparar colaboradores'),expandir=icone('expand','Expandir gráfico');
   acoes.append(comparar,expandir);linha.cab.append(acoes);
-  const legenda=el('div','co-comparacao-legenda');linha.area.append(legenda);
+  const legenda=el('div','co-comparacao-legenda'),legendaSemana=el('div','co-comparacao-legenda');
+  linha.area.append(legenda);semana.area.append(legendaSemana);
   let aberto;
   function desenhar(){
-    graficoLinha(linha.conteudo,series[0],series.slice(1));legenda.replaceChildren();
-    if(series.length>1)for(const s of series){const item=el('span','',s.nome);item.style.setProperty('--serie-cor',s.cor);legenda.append(item);}
+    const [principal, ...comparacoes] = series;
+    graficoLinha(linha.conteudo, principal, comparacoes);
+    graficoSemana(semana.conteudo, principal, comparacoes);
+    legenda.replaceChildren();
+    if (comparacoes.length) {
+      for (const serie of series) {
+        const item = el('span', '', serie.nome);
+        item.style.setProperty('--serie-cor', serie.cor);
+        legenda.append(item);
+      }
+    }
+    legendaSemana.replaceChildren(...Array.from(legenda.children, item => item.cloneNode(true)));
   }
   function dialogo(titulo,amplo=false){
     aberto?.close();aberto?.remove();
@@ -25,7 +36,7 @@ export function configurarComparacao({root,linha,atividade,pessoa,colaboradores,
     d.showModal();return d;
   }
   comparar.onclick=()=>{
-    const d=dialogo('Comparar dias com OS · '+atividade.ano),ajuda=el('p','','Selecione até 3 colaboradores além de '+pessoa.nome+'.'),busca=el('input'),lista=el('div','co-comparacao-opcoes'),aviso=el('p','co-comparacao-aviso'),aplicar=el('button','co-comparacao-aplicar','Aplicar comparação');
+    const d=dialogo('Comparar dias com OS · '+atividade.ano),ajuda=el('p','','Selecione até 3 colaboradores além de '+pessoa.nome+'. A seleção vale para Dias com OS e Ritmo da semana.'),busca=el('input'),lista=el('div','co-comparacao-opcoes'),aviso=el('p','co-comparacao-aviso'),aplicar=el('button','co-comparacao-aplicar','Aplicar comparação');
     busca.type='search';busca.placeholder='Buscar colaborador';busca.setAttribute('aria-label','Buscar colaborador para comparação');
     const ids=new Set(selecionados),opcoes=[];
     for(const c of colaboradores.filter(c=>String(c.idFunc)!==String(pessoa.id))){
@@ -45,7 +56,7 @@ export function configurarComparacao({root,linha,atividade,pessoa,colaboradores,
           }
           return {...cache.get(id),cor:CORES[i+1]};
         }));
-        if(signal.aborted||atual!==versao||!linha.area.isConnected||!d.isConnected)return;
+        if(signal.aborted||atual!==versao||!linha.area.isConnected||!d.isConnected||!d.open)return;
         selecionados=[...ids];series=[series[0],...novos];desenhar();d.close();
       }catch(e){if(e.name!=='AbortError'&&d.isConnected)aviso.textContent='Não foi possível carregar a comparação. Tente novamente.';}
       finally{aplicar.disabled=false;}
@@ -62,4 +73,5 @@ export function configurarComparacao({root,linha,atividade,pessoa,colaboradores,
     d.append(grafico,leg,scroll,el('p','co-comparacao-nota','Dias únicos com OS por mês, a partir da admissão. Meses futuros aparecem como —. O mês atual pode estar incompleto.'));
   };
   signal.addEventListener('abort',()=>{versao++;aberto?.close();aberto?.remove();},{once:true});
+  desenhar();
 }

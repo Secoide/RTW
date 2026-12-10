@@ -21,6 +21,14 @@ async function listar(req, res) {
   }
 }
 
+async function listarParaOS(req, res) {
+  try {
+    res.json(await PaineisService.listarPaineisParaOS());
+  } catch (err) {
+    tratarErro(res, err);
+  }
+}
+
 async function proximoNumeroSerie(req, res) {
   try {
     const result = await PaineisService.gerarProximoNumeroSerie(req.query.ano, req.query.mes);
@@ -87,6 +95,7 @@ async function deletar(req, res) {
 
 module.exports = {
   listar,
+  listarParaOS,
   proximoNumeroSerie,
   criar,
   atualizar,

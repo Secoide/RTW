@@ -78,7 +78,7 @@
                     </a>
                     <div class="push"></div>
 
-                    <a class="bt_menu" data-roles="99" data-target=".painel_vestimentas">
+                    <a class="bt_menu" data-rh-acao="anexarEPI" data-target=".painel_vestimentas">
                         <i class="fa-solid fa-shirt"></i>
                         <span class="menu-text">Vestimentas (EPIs)</span>
                     </a>
@@ -94,7 +94,7 @@
                         <i class="fa-solid fa-chart-diagram"></i>
                         <span class="menu-text">Nível</span>
                     </a>
-                    <a class="bt_menu" data-roles="99" data-target=".painel_senha">
+                    <a class="bt_menu" data-rh-acao="excluirColaborador" data-target=".painel_senha">
                         <i class="fa-solid fa-gear"></i>
                         <span class="menu-text">Configurações</span>
                     </a>
@@ -112,7 +112,7 @@
                                 <input type="file" id="select_foto" name="fotoperfil" accept="image/*"
                                     style="display:none;">
                                 <!-- botão único -->
-                                <button id="btn_upload" class="bt_teste glass" type="button">Carregar foto</button>
+                                <button id="btn_upload" class="bt_teste glass" type="button" data-rh-acao="editarFotoPerfil">Carregar foto</button>
                             </form>
                         </div>
                         <form id="formColaborador" method="POST">
@@ -161,9 +161,9 @@
                             </div>
                             <input type="hidden" name="idColaborador" id="idColaborador">
                             <div class="div_botoesAcao">
-                                <input id="bt_cadColaborador" class="bt_padrao bt_cad" data-roles="4,6,7,99"
+                                <input id="bt_cadColaborador" class="bt_padrao bt_cad" data-rh-acao="cadastrarColaborador"
                                     type="submit" name="cadColab" value="Cadastrar">
-                                <input id="bt_editColab" class="bt_padrao bt_cad hidden-inicial" hidden
+                                <input id="bt_editColab" class="bt_padrao bt_cad hidden-inicial" data-rh-acao="editarDadosPessoais" hidden
                                     type="submit" name="editColab" value="Salvar">
                             </div>
                         </form>
@@ -193,7 +193,7 @@
                             </div>
                         </div>
                         <form id="formColaboradorProfissional" method="POST">
-                            <fieldset id="camposProfissionais" disabled>
+                            <fieldset id="camposProfissionais" data-rh-acao="editarDadosProfissionais" data-rh-desabilitar disabled>
                             <div class="linha_infoColab linha_padrao">
                                 <div class="painel_checkBokCNH">
                                     <p>Categoria CNH...</p>
@@ -243,11 +243,11 @@
                                 </label>
                             </div>
                             <input type="hidden" name="idColaboradorPro" id="idColaboradorPro">
+                            </fieldset>
                             <div class="div_botoesAcao">
-                                <input id="bt_editColabProf" class="bt_padrao bt_cad" hidden
+                                <input id="bt_editColabProf" class="bt_padrao bt_cad" data-rh-acao="editarDadosProfissionais"
                                     type="submit" name="editColabProf" value="Salvar">
                             </div>
-                            </fieldset>
                         </form>
                     </div>
                     <div class="painel_vestimentas">
@@ -268,7 +268,7 @@
 
                         </div>
                         <div class=" p_acoes linha_padrao">
-                            <input type="button" id="bt_anexarExame_noPerfil" class="bt_teste glass" name="anexarExame"
+                            <input type="button" id="bt_anexarExame_noPerfil" class="bt_teste glass" data-rh-acao="anexarExame" name="anexarExame"
                                 value="Anexar Exame">
                         </div>
                     </div>
@@ -278,7 +278,7 @@
 
                         </div>
                         <div class="p_acoes linha_padrao">
-                            <input type="button" id="bt_anexarCurso_noPerfil" class="bt_teste glass" name="anexarCurso"
+                            <input type="button" id="bt_anexarCurso_noPerfil" class="bt_teste glass" data-rh-acao="anexarCurso" name="anexarCurso"
                                 value="Anexar Curso">
                         </div>
                     </div>
@@ -298,7 +298,8 @@
                             <i class="fa-solid fa-shield-heart atestar-cabecalho-icone" aria-hidden="true"></i>
                         </div>
 
-                        <form id="form_atestar" class="atestar-form" method="POST" novalidate hidden>
+                        <form id="form_atestar" class="atestar-form" method="POST" novalidate>
+                            <fieldset id="camposAtestado" data-rh-acao="registrarAusencia" data-rh-desabilitar disabled>
                             <div class="div_atestar">
                                 <label class="atestar-campo atestar-campo-motivo" for="motivo">
                                     <span>Tipo de registro</span>
@@ -326,9 +327,10 @@
                                 <textarea id="descricao" class="tbx_teste glass" name="descricaoatest"
                                     maxlength="100" placeholder="Inclua uma observação curta, se necessário"></textarea>
                             </label>
+                            </fieldset>
                             <div class="atestar-form-acoes">
                                 <span id="atestar-form-status" role="status" aria-live="polite"></span>
-                                <input class="bt_teste glass" type="submit" name="salvarAtestado"
+                                <input class="bt_teste glass" type="submit" name="salvarAtestado" data-rh-acao="registrarAusencia"
                                     value="Salvar registro">
                             </div>
                             <input id="id" type="hidden" name="idColab" value="">
@@ -386,7 +388,7 @@
 
                         <p>Conquistas e Medalhas</p>
 
-                        <div class="painel_addConquista" data-roles="6,7,99">
+                        <div class="painel_addConquista">
 
                             <select id="cbxConquista" class="cbx_teste glass info_padrao opcoes">
 
@@ -394,6 +396,9 @@
                                     Selecione uma conquista...
                                 </option>
                                 <optgroup label="Segurança e Reconhecimento">
+                                    <option value="CAMPANHA_SOS">
+                                        🛟 Campanha SOS
+                                    </option>
 
                                     <option value="CIPA">
                                         ♻️ Membro da CIPA
@@ -414,6 +419,12 @@
                                 </optgroup>
 
                                 <optgroup label="Cultura">
+                                    <option value="CONSCIENCIA_AMBIENTAL">
+                                        🌿 Consciência Ambiental
+                                    </option>
+                                    <option value="ACAO_SOLIDARIA">
+                                        🤲 Ação Solidária
+                                    </option>
 
                                     <option value="INOVADOR">
                                         💡 Inovador
@@ -514,7 +525,7 @@
                                 <input id="dataConquista" class="tbx_teste glass" type="date">
                             </label>
 
-                            <button id="btAdicionarConquista" class="bt_padrao bt_cad">
+                            <button id="btAdicionarConquista" type="button" class="bt_padrao bt_cad" data-rh-acao="adicionarConquista">
                                 Adicionar
                             </button>
 
@@ -1136,7 +1147,7 @@
                         <div id="tooltipFerramentas" class="tooltipFerramentas"></div>
                     </div>
                     <div class="painel_senha">
-                        <form id="form_senha" autocomplete="off">
+                        <form id="form_senha" data-roles="99" autocomplete="off">
                             <div class="linha_padrao linha_senhas">
 
                                 <!-- campo oculto para username (para evitar warning do navegador) -->
@@ -1187,10 +1198,10 @@
 
                             <input type="hidden" name="idColab" id="idColab" value="">
                         </form>
-                        <div class="div_botoesAcao">
-                            <h3>Configurações Avançadas</h3><br>
-                            <input id="bt_excluirConta" class="bt_padrao bt_cancel" data-roles="4,99" type="submit"
-                                name="excluirConta" value="‼️Excluir conta">
+                        <div class="perfil-excluir-conta">
+                            <h3>Configurações avançadas</h3>
+                            <button id="bt_excluirConta" class="bt_padrao bt_cancel" data-rh-acao="excluirColaborador"
+                                type="button" hidden>Excluir conta</button>
                         </div>
                     </div>
                 </div>
@@ -1414,7 +1425,7 @@
                 const pngBlob = await croppie.result({
                     type: 'blob',
                     format: 'png',
-                    size: 'viewport'
+                    size: { width: 440, height: 440 }
                 });
 
                 // 2) Converte PNG → WEBP usando Canvas (otimizado)

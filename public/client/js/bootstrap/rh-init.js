@@ -4,12 +4,14 @@ import { open_form_AnexarCurso } from "../events/forms/anexarCurso.js";
 import { open_form_AnexarExame } from "../events/forms/anexarExame.js";
 import { open_form_AnexarEPI } from "../events/forms/anexarEPI.js";
 import { exportarResumoRHPDF } from "../services/pdf/rh-pdf.js";
+import { podeAcaoRH, recarregarPermissoesDinamicas } from "../state/role.js";
 
 let xhrTabelaColaboradoresRH = null;
 let cicloTabelaColaboradoresRH = 0;
 
 export async function inciarRH() {
     try {
+        await recarregarPermissoesDinamicas();
         preencherTabelaColaboradoresRH();
     } catch (err) {
         console.error("❌ Erro ao inicializar tela rh:", err);
@@ -20,10 +22,12 @@ export async function inciarRH() {
 }
 
 $(document).on("click", "#bt_atualizarRH", async function () {
+    await recarregarPermissoesDinamicas();
     preencherTabelaColaboradoresRH();
 });
 
 $(document).on("click", "#btnExportarRHPDF", function () {
+    if (!podeAcaoRH('exportarResumo')) return;
     exportarResumoRHPDF();
 });
 
@@ -99,6 +103,7 @@ $(document).on("click", "#btnLimparFiltrosRH", function () {
 
 $(document).on("click", "#bt_excluirConta", function () {
     const idColaborador = $('#idColaborador').val();
+    if (!podeAcaoRH('excluirColaborador') || !idColaborador || Number(idColaborador) === Number(sessionStorage.getItem('id_usuario'))) return;
 
     Swal.fire({
         title: "Excluir?",
@@ -348,6 +353,7 @@ function atualizarResumoRH() {
 //${colab.status_epi}
 export function preencherTabelaColaboradoresRH() {
     const tbody = $('#tb_colaboradoresRH tbody');
+    if (!tbody.length) return;
     const cicloAtual = ++cicloTabelaColaboradoresRH;
     let buscarExame;
     let buscarCurso;
@@ -391,13 +397,13 @@ export function preencherTabelaColaboradoresRH() {
                             </img>${colab.nome}</td>
                             <td>${colab.nascimento_idade}</td>
                             <td>${colab.cargo}</td>
-                            <td>${colab.categoria}</td>
+                            <td>${colab.categoria || 'Setor não definido'}</td>
                             <td></td>
                             <td><div id="integracoes_${colab.idFunc}" class="rh_integracao"></div></td>
                             <td><div id="exames_${colab.idFunc}" class="rh_exames"></div></td>
                             <td><div id="cursos_${colab.idFunc}" class="tb_coluna_NRs"></div></td>
                             <td><span class="${colab.contrato === "desligado" ? colab.contrato : colab.motivo.replace(/\s+/g, '')}">${colab.contrato === "desligado" ? "Desligado" : colab.motivo}</span></td>
-                            <td><i class="fa-solid fa-trash-can bt_excluirHistoricoAtestar"></i></td>
+                            <td></td>
                         </tr>
                         `;
                 tbody.append(linha);

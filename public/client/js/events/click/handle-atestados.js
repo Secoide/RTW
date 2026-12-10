@@ -1,6 +1,6 @@
  
 import { preencherTabelaAtestar } from "../../utils/dom/preencher-tabela-atestar.js";
-import { podeGerenciarAusencias } from "../../state/role.js";
+import { podeAcaoRH } from "../../state/role.js";
 import {
     abrirModalJustificarFalta,
     decidirFaltaNaoJustificada
@@ -10,7 +10,7 @@ import {
  
 
  $(document).on('click', '.bt_excluirHistoricoAtestar', function () {
-        if (!podeGerenciarAusencias()) return;
+        if (!podeAcaoRH('excluirAusencia')) return;
         Swal.fire({
             title: "Deletar?",
             text: "Você não poderá reverter isso!",
@@ -59,7 +59,7 @@ $(document).on('click', '.atestar-pendente-acao', async function (event) {
     const $linha = $(botao).closest('tr');
     const idColaborador = $('.painel_todos').find('#form_atestar [name="idColab"], #id').first().val();
 
-    if (!acao || $(botao).prop('disabled')) return;
+    if (!acao || $(botao).prop('disabled') || !podeAcaoRH(botao.dataset.rhAcao)) return;
 
     if (acao === 'com-atestado') {
         if (!idAprovacao) {

@@ -206,10 +206,10 @@ function montarAcoesAprovacao(item) {
 
     return `
       <div class="notification-actions notification-actions-falta">
-        <button type="button" class="notification-action-cancel" data-aprovacao-id="${escapeHtml(idAprovacao)}" data-aprovacao-acao="falta-nao-justificada">
+        <button type="button" class="notification-action-cancel" data-rh-acao="analisarFalta" data-aprovacao-id="${escapeHtml(idAprovacao)}" data-aprovacao-acao="falta-nao-justificada">
           <i class="fa-solid fa-circle-xmark"></i> Não justificada
         </button>
-        <button type="button" class="notification-action-ok" data-aprovacao-id="${escapeHtml(idAprovacao)}" data-aprovacao-acao="falta-justificada">
+        <button type="button" class="notification-action-ok" data-rh-acao="analisarFalta" data-aprovacao-id="${escapeHtml(idAprovacao)}" data-aprovacao-acao="falta-justificada">
           <i class="fa-solid fa-file-circle-check"></i> Justificada + PDF
         </button>
       </div>

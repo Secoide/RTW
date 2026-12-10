@@ -1,5 +1,6 @@
 import { alterarStatusProgDia } from "../../services/sockets/status-dia-socket.js";
 import { destacarStatusDia, limparDestaqueStatusDia } from "../../utils/dom/status-dia-ui.js";
+import { podeAcaoProgramacao } from "../../state/role.js";
 
 
 
@@ -19,12 +20,7 @@ $(document).on('click', '.iconeStatusDia i', async function (event, data) {
     });
     const isProgramatico = !!(data && data.programatico);
 
-    // Nível de acesso (parse explícito + default seguro)
-    const rawNivel = sessionStorage.getItem('nivel_acesso');
-    const nivelAcesso = Number.isFinite(Number(rawNivel)) ? Number(rawNivel) : Number.POSITIVE_INFINITY;
-
-    // Regra atual: bloquear usuários com nível <= 5 quando NÃO for programático
-    if (!isProgramatico && nivelAcesso <= 5) return false;
+    if (!isProgramatico && !podeAcaoProgramacao('finalizarDia')) return false;
 
     const $icon = $(this);
     const $wrapper = $icon.closest('.iconeStatusDia'); // mais resiliente que .parent()
@@ -208,7 +204,7 @@ $(document).on(
 
                                     </div>
 
-                                    <button class="btn-remover-anotacao">
+                                    <button class="btn-remover-anotacao" data-programacao-acao="editar">
                                         ✖
                                     </button>
 

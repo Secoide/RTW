@@ -9,6 +9,10 @@ const MAX_CHANCE = SANTA_TEST_MODE ? 1.0 : 0.1;
 const CHECK_INTERVAL = SANTA_TEST_MODE ? 5000 : 300000; // 5s ou 5min
 const ACTIVE_STEP_TIME = SANTA_TEST_MODE ? 5000 : 300000; // 5s ou 5min
 const AUDIO_LEAD_TIME = 1000;
+const HOP_TIME = 260;
+const WALK_SPEED = 52;
+const CORTE_INFERIOR_NOEL = 4; // Remove o traço horizontal desenhado junto aos pés.
+const PONTOS_POUSO = "#hall-experiencia, .painel_tabelaFunc .tb_padraoGeral, .painel_semanal";
 
 const ACTIVE_TIME_KEY = "santa-active-time";
 
@@ -16,7 +20,9 @@ const ACTIVE_TIME_KEY = "santa-active-time";
 let santaAudioUnlocked = false;
 let santaAudio = null;
 let santaActive = false;
-let stopSanta = false;
+let santaTimer = null;
+let santaDelay = null;
+let santaAnimation = null;
 
 let santaChance = BASE_CHANCE;
 let activeTime = Number(localStorage.getItem(ACTIVE_TIME_KEY)) || 0;
@@ -29,8 +35,7 @@ window.aparecerPapaiNoel = () => {
     }
 
     // 🔓 ignora regras de dia / mês / localStorage
-    stopSanta = false;
-    santaActive = true;
+    if (!spawnSanta()) return "Nenhum painel disponível para o Papai Noel.";
 
     // 🎧 áudio
     if (santaAudioUnlocked && santaAudio) {
@@ -51,9 +56,6 @@ window.aparecerPapaiNoel = () => {
         `🔥 Chance teórica: ${(chanceAtual * 100).toFixed(2)}%`
     );
 
-    // 🎅 SPAWN FORÇADO
-    spawnSanta();
-    console.log('Papail Noel ja apareceu antes? ');
     return (santaAlreadyAppearedToday() ? 'Sim' : 'Não');
 };
 
@@ -62,20 +64,7 @@ window.resetarPapaiNoel = () => {
 
     localStorage.setItem(key, "false");
 
-    if (santaAudio) {
-        santaAudio.pause();
-        santaAudio.currentTime = 0;
-    }
-
-    santaAudioUnlocked = false;
-    santaAudio = null;
-
-    document.querySelectorAll(
-        '.santa, .papai-noel, .santa-container, .santa-wrapper'
-    ).forEach(el => el.remove());
-
-    santaActive = false;
-    stopSanta = false;
+    stopSanta();
 
     // ⏱️ reset progressão
     activeTime = 0;
@@ -96,25 +85,23 @@ function formatTime(ms) {
         `${String(seconds).padStart(2, '0')}`;
 }
 
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") {
-        // 🔴 para tudo
-        stopSanta = true;
-
-        // remove Noel ativo
-        const santa = document.querySelector(".santa-walk-wrapper");
-        if (santa) santa.remove();
-
-        // pausa som
-        if (santaAudio) {
-            santaAudio.pause();
-            santaAudio.currentTime = 0;
-        }
-    } else {
-        // 🟢 libera novamente
-        stopSanta = false;
-        santaActive = false; // 🔑 LIBERA O LOOP
+function stopSanta() {
+    clearTimeout(santaDelay);
+    santaDelay = null;
+    if (santaAnimation) {
+        cancelAnimationFrame(santaAnimation.frame);
+        santaAnimation.layer.remove();
+        santaAnimation = null;
     }
+    if (santaAudio) {
+        santaAudio.pause();
+        santaAudio.currentTime = 0;
+    }
+    santaActive = false;
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") stopSanta();
 });
 
 
@@ -173,15 +160,14 @@ setInterval(() => {
 
 
 export function initSantaDropWalkWrapper() {
-    const now = new Date();
-    if (now.getMonth() !== 11) return;
+    if (santaTimer !== null) return;
 
-    santaChance = BASE_CHANCE;
-
-    setInterval(() => {
+    santaTimer = setInterval(() => {
+        if (new Date().getMonth() !== 11) return;
         if (document.visibilityState !== "visible") return;
         if (santaActive) return;
         if (santaAlreadyAppearedToday()) return;
+        if (document.body.classList.contains("pref-sem-animacao") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
         // 📈 chance progressiva baseada em tempo ativo real
         const steps = Math.floor(activeTime / ACTIVE_STEP_TIME);
@@ -192,22 +178,20 @@ export function initSantaDropWalkWrapper() {
 
         if (Math.random() < santaChance) {
             santaActive = true;
-            activeTime = 0;
-            santaChance = BASE_CHANCE;
-
-            markSantaAsAppearedToday();
-
-            if (santaAudioUnlocked && santaAudio && Math.random() < 0.5) {
+            if (santaAudioUnlocked && santaAudio) {
                 santaAudio.currentTime = 0;
                 santaAudio.play().catch(() => { });
             }
 
-            setTimeout(() => {
-                if (stopSanta) {
-                    santaActive = false;
+            santaDelay = setTimeout(() => {
+                santaDelay = null;
+                if (!spawnSanta()) {
+                    stopSanta();
                     return;
                 }
-                spawnSanta();
+                activeTime = 0;
+                santaChance = BASE_CHANCE;
+                markSantaAsAppearedToday();
             }, AUDIO_LEAD_TIME);
         }
 
@@ -217,120 +201,80 @@ export function initSantaDropWalkWrapper() {
 
 
 
+function escolherPouso(conteudo, largura, altura, larguraNoel, alturaNoel) {
+    for (const seletor of [PONTOS_POUSO, "table", "section, article"]) {
+        for (const painel of conteudo.querySelectorAll(seletor)) {
+            if (painel.closest("[hidden], dialog, [role='dialog']") || getComputedStyle(painel).visibility !== "visible") continue;
+            const { top, left, right, height } = painel.getBoundingClientRect();
+            const inicio = Math.max(0, left);
+            const fim = Math.min(largura, right);
+            if (height > 0 && top >= alturaNoel + 6 && top < altura - 12 && fim - inicio >= larguraNoel) {
+                const elementoVisivel = document.elementFromPoint((inicio + fim) / 2, top + Math.min(8, height / 2));
+                if (painel.contains(elementoVisivel)) return { painel, top, inicio, fim };
+            }
+        }
+    }
+    return { painel: null, top: altura * 0.72, inicio: 0, fim: largura };
+}
+
 function spawnSanta() {
+    const conteudo = document.getElementById("conteudo");
+    const pagina = conteudo?.firstElementChild;
+    if (!pagina || document.visibilityState !== "visible") return false;
 
-    if (stopSanta) return;
-    santaActive = true;
-
-
-    const container =
-        document.querySelector("#conteudo") || document.body;
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "santa-walk-wrapper";
+    const layer = document.createElement("div");
+    layer.className = "santa-walk-wrapper";
+    layer.setAttribute("aria-hidden", "true");
 
     const santa = document.createElement("img");
     santa.src = "/img/santa_walk.gif";
     santa.className = "santa-walk";
+    santa.alt = "";
+    santa.style.clipPath = `inset(0 0 ${CORTE_INFERIOR_NOEL}px 0)`;
+    layer.append(santa);
+    document.body.append(layer);
 
-    wrapper.appendChild(santa);
-    container.appendChild(wrapper);
+    const { width, height } = santa.getBoundingClientRect();
+    const pouso = escolherPouso(conteudo, layer.clientWidth, layer.clientHeight, width, height);
+    const faixa = pouso.fim - pouso.inicio - width;
+    const margem = Math.min(120, faixa / 4);
+    const inicioX = pouso.inicio + margem + Math.random() * (faixa - 2 * margem);
+    const direcao = inicioX + width / 2 < layer.clientWidth / 2 ? -1 : 1;
+    santa.classList.toggle("santa-walk-left", direcao < 0);
 
-    /* ---------- POSIÇÃO X ---------- */
-    const vw = window.innerWidth;
+    const duracaoQueda = Math.min(1100, 500 + pouso.top * 0.7);
+    const inicio = performance.now();
+    const animacao = { layer, frame: null };
+    santaAnimation = animacao;
+    santaActive = true;
 
-    const MARGIN = 180;          // distância mínima dos cantos
-    const AVAILABLE_WIDTH = vw - MARGIN * 2;
-
-    let x = MARGIN + Math.random() * AVAILABLE_WIDTH;
-    wrapper.style.left = x + "px";
-
-    /* ---------- DEFINE DIREÇÃO PELO CANTO MAIS PRÓXIMO ---------- */
-    const direction = x < vw / 2 ? "left" : "right";
-
-    if (direction === "left") {
-        santa.style.transform = "scaleX(-1)";
-    }
-    /* ---------- QUEDA SUAVE ---------- */
-    let y = -220;
-    let velocity = 0;
-    const gravity = 0.35;     // mais suave
-    const targetY = -51;      // borda
-
-    wrapper.style.top = y + "px";
-
-    function fall() {
-        if (stopSanta) return;
-        // desacelera perto do alvo
-        if (y > targetY - 20) {
-            velocity *= 0.92;
-        } else {
-            velocity += gravity;
+    function mover(agora) {
+        if (!pagina.isConnected || (pouso.painel && !pouso.painel.isConnected)) {
+            stopSanta();
+            return;
+        }
+        const borda = pouso.painel ? pouso.painel.getBoundingClientRect().top : layer.clientHeight * 0.72;
+        if (borda < height || borda >= layer.clientHeight) {
+            stopSanta();
+            return;
         }
 
-        y += velocity;
-        wrapper.style.top = y + "px";
+        const tempo = agora - inicio;
+        const queda = Math.min(1, tempo / duracaoQueda);
+        const pulo = Math.min(1, Math.max(0, (tempo - duracaoQueda) / HOP_TIME));
+        const caminhada = Math.max(0, tempo - duracaoQueda - HOP_TIME);
+        const x = inicioX + direcao * WALK_SPEED * caminhada / 1000;
+        const y = -height + (borda + CORTE_INFERIOR_NOEL) * queda ** 2 - 8 * Math.sin(Math.PI * pulo);
 
-        if (y < targetY) {
-            requestAnimationFrame(fall);
-        } else {
-            wrapper.style.top = targetY + "px";
-            bounce();
+        if (x >= layer.clientWidth || x + width <= 0) {
+            stopSanta();
+            return;
         }
+        santa.style.setProperty("--santa-x", `${x}px`);
+        santa.style.setProperty("--santa-y", `${y}px`);
+        animacao.frame = requestAnimationFrame(mover);
     }
 
-    /* ---------- PULINHO ---------- */
-    function bounce() {
-        if (stopSanta) return;
-        let bounceVelocity = -3; // força do pulo
-        let bounceY = targetY;
-
-        function jump() {
-            bounceVelocity += gravity;
-            bounceY += bounceVelocity;
-            wrapper.style.top = bounceY + "px";
-
-            if (bounceY < targetY + 2) {
-                requestAnimationFrame(jump);
-            } else {
-                wrapper.style.top = targetY + "px";
-                walk();
-            }
-        }
-
-        requestAnimationFrame(jump);
-    }
-
-    /* ---------- ANDAR ---------- */
-    function walk() {
-        if (stopSanta) return;
-        const speed = 0.6;
-        const limit =
-            direction === "right"
-                ? window.innerWidth + 80
-                : -160;
-
-        function step() {
-            x += direction === "right" ? speed : -speed;
-            wrapper.style.left = x + "px";
-
-            if (
-                (direction === "right" && x < limit) ||
-                (direction === "left" && x > limit)
-            ) {
-                requestAnimationFrame(step);
-            } else {
-                wrapper.remove();
-                if (santaAudio) {
-                    santaAudio.pause();
-                    santaAudio.currentTime = 0;
-                }
-                santaActive = false;
-            }
-        }
-
-        requestAnimationFrame(step);
-    }
-
-    requestAnimationFrame(fall);
+    animacao.frame = requestAnimationFrame(mover);
+    return true;
 }

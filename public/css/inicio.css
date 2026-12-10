@@ -13,12 +13,10 @@
     grid-template-columns:
         320px 1fr 310px;
 
-    grid-template-rows:
-        158px 1fr 295px;
+    grid-template-rows: minmax(0, 1fr) 295px;
 
     grid-template-areas:
 
-        "bemvindo mural funcionario"
         "bemvindo mural funcionario"
         "experiencia experiencia experiencia";
     box-sizing: border-box;
@@ -40,7 +38,7 @@
         linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     backdrop-filter: blur(12px);
-    overflow: hidden;
+    overflow: hidden auto;
 }
 
 #versao-info {
@@ -77,8 +75,7 @@
     flex-direction: column;
     align-items: center;
     gap: 14px;
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     padding: 18px;
     box-sizing: border-box;
 }
@@ -727,7 +724,7 @@
         linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     backdrop-filter: blur(12px);
-    overflow: hidden;
+    overflow: hidden auto;
     /* nÃ£o seleciona texto */
     user-select: none;
     -webkit-user-select: none;
@@ -3071,6 +3068,25 @@ LOCK
     pointer-events: none;
 }
 
+.hall-bandeira-sos {
+    position: absolute;
+    top: -2px;
+    left: 15px;
+    width: 25px;
+    height: 50px;
+    z-index: 11;
+}
+
+.hall-bandeira-alvo ~ .hall-bandeira-sos {
+    left: 46px;
+}
+
+.hall-bandeira-sos svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .card-experiencia:hover {
 
     transform: translateY(-3px);
@@ -4039,6 +4055,7 @@ html[data-theme] .home-atualizacao-box button:not(.home-atualizacao-carousel-but
 }
 
 .funcionario-mes-head {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -4069,8 +4086,7 @@ html[data-theme] .home-atualizacao-box button:not(.home-atualizacao-carousel-but
 }
 
 .funcionario-mes-card {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4091,6 +4107,7 @@ html[data-theme] .home-atualizacao-box button:not(.home-atualizacao-carousel-but
 }
 
 .funcionario-mes-foto {
+    flex: 0 0 auto;
     width: 126px;
     height: 126px;
     padding: 4px;
@@ -4128,7 +4145,6 @@ html[data-theme] .home-atualizacao-box button:not(.home-atualizacao-carousel-but
     position: relative;
     justify-content: center;
     gap: 9px;
-    padding-bottom: 44px;
     animation: funcionarioMedalhaEntrada 0.45s ease;
 }
 
@@ -4147,10 +4163,8 @@ html[data-theme] .home-atualizacao-box button:not(.home-atualizacao-carousel-but
 }
 
 .funcionario-slide-tempo {
-    position: absolute;
-    left: 28px;
-    right: 28px;
-    bottom: 10px;
+    align-self: stretch;
+    margin: 4px 12px 0;
 }
 
 .funcionario-slide-progresso {
@@ -4280,6 +4294,223 @@ html[data-theme] .home-atualizacao-box button:not(.home-atualizacao-carousel-but
 
 :root[data-theme='light'] .funcionario-medalha-descricao {
     color: rgba(15, 23, 42, 0.56);
+}
+
+@media (min-width: 851px) and (max-height: 900px) {
+    #bemvindo .inicio-brand {
+        gap: 10px;
+        padding: 14px;
+    }
+
+    #bemvindo .inicio-logo {
+        width: min(100%, 190px);
+        height: auto;
+        max-height: 78px;
+        padding: 0;
+    }
+
+    #painel-funcionario-mes {
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .funcionario-mes-foto {
+        width: clamp(76px, 13vh, 106px);
+        height: auto;
+        aspect-ratio: 1;
+    }
+
+    .funcionario-medalha-slide {
+        gap: 5px;
+        padding: 10px;
+    }
+}
+
+@media (min-width: 851px) and (max-width: 1280px) {
+    #conteudoInicio {
+        grid-template-columns: minmax(190px, 1fr) minmax(0, 2fr) minmax(200px, 1fr);
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .painel_inicio {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        gap: 8px;
+    }
+
+    #conteudo-central { padding: 10px; }
+
+    #painel-avisos {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        overflow-y: auto;
+    }
+
+    #painel-avisos .painel-comunicado { overflow: visible; }
+
+    #painel-aniversarios {
+        gap: 6px;
+        padding: 10px;
+    }
+
+    #painel-aniversarios .area-cards {
+        display: flex;
+        flex: none;
+        gap: 6px;
+        overflow: auto hidden;
+    }
+
+    #painel-aniversarios .card-aniver {
+        flex: 0 0 min(180px, 85%);
+        margin-bottom: 0;
+        box-sizing: border-box;
+    }
+}
+
+@media (min-width: 851px) and (max-height: 760px) {
+    #conteudoInicio {
+        grid-template-rows: minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 8px;
+    }
+
+    #bemvindo .inicio-brand {
+        gap: 6px;
+        padding: 10px;
+    }
+
+    #bemvindo .inicio-logo { max-height: clamp(32px, 8dvh, 58px); }
+    #bemvindo h2.textoHome { font-size: 17px; }
+    #bemvindo p.textoHome { font-size: 11px; line-height: 1.3; }
+
+    #hall-experiencia {
+        min-height: 0;
+        gap: 4px;
+        padding: 6px 10px 4px;
+    }
+
+    #hall-ranking {
+        flex: none;
+        padding: 4px 0;
+    }
+
+    #hall-experiencia #hall-ranking .card-experiencia {
+        height: auto;
+        padding: 6px;
+    }
+
+    #hall-ranking .foto-progress {
+        width: clamp(48px, 11dvh, 78px);
+        height: auto;
+        aspect-ratio: 1;
+    }
+
+    #hall-ranking .foto-progress img { width: calc(100% - 8px); height: auto; aspect-ratio: 1; }
+    #hall-ranking .card-experiencia .nome { height: 28px; }
+    #hall-ranking .medalhas { min-height: 24px; margin-top: 4px; }
+}
+
+@media (min-width: 851px) and (max-height: 660px) {
+    #painel-funcionario-mes { gap: 6px; padding: 8px; }
+    .funcionario-mes-head { padding-bottom: 5px; }
+
+    .funcionario-mes-card {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-content: center;
+        text-align: left;
+        gap: 4px 8px;
+        padding: 8px;
+    }
+
+    .funcionario-mes-foto {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+        width: clamp(44px, 10dvh, 56px);
+    }
+
+    .funcionario-medalha-icone {
+        inset: 4px auto auto 4px;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        background: var(--bg-card);
+        font-size: 12px;
+    }
+
+    .funcionario-mes-card strong { grid-column: 2; font-size: 13px; }
+    .funcionario-mes-card p { grid-column: 2; }
+    .funcionario-medalha-data { grid-column: 2; justify-content: start; min-height: 0; padding: 0; }
+
+    .funcionario-medalha-descricao {
+        grid-column: 1 / -1;
+        max-width: none;
+        min-height: 0;
+        text-align: left;
+    }
+
+    .funcionario-slide-tempo { grid-column: 1 / -1; margin: 2px 0 0; }
+    .funcionario-medalha-frase { grid-template-columns: 24px minmax(0, 1fr); gap: 6px; padding: 0; }
+    .funcionario-medalha-frase i { width: 24px; height: 24px; }
+}
+
+@media (min-width: 851px) and (max-height: 560px) {
+    #bemvindo .inicio-brand {
+        display: grid;
+        grid-template-columns: 58px minmax(0, 1fr);
+        align-content: center;
+        gap: 4px 8px;
+    }
+
+    #bemvindo .inicio-brand > div { display: contents; }
+    #bemvindo .inicio-eyebrow { margin: 0; }
+    #bemvindo h2.textoHome { grid-column: 1 / -1; max-width: none; }
+    #bemvindo p.textoHome { grid-column: 1 / -1; max-width: none; }
+
+    .funcionario-mes-foto { grid-row: 1 / span 2; }
+    .funcionario-medalha-data { grid-column: 1 / -1; }
+    .funcionario-medalha-frase { display: none; }
+}
+
+@media (min-width: 851px) and (max-height: 500px) {
+    #bemvindo .inicio-brand { padding: 6px; }
+    #bemvindo h2.textoHome { font-size: 15px; }
+    #bemvindo p.textoHome { margin-top: 2px; line-height: 1.2; }
+
+    #hall-ranking .hall-card-info {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        align-items: center;
+        column-gap: 7px;
+        text-align: left;
+    }
+
+    #hall-ranking .foto-progress {
+        grid-row: span 3;
+        width: 42px;
+        margin-top: 12px;
+    }
+
+    #hall-ranking .card-experiencia .nome {
+        height: auto;
+        max-height: 28px;
+        margin: 0;
+        padding-right: 16px;
+    }
+
+    #hall-ranking .card-experiencia .medalha { top: 4px; right: 5px; font-size: 12px; }
+    #hall-ranking .medalhas { grid-column: 1 / -1; }
+
+    #hall-ranking .card-experiencia::before,
+    #hall-ranking .hall-bandeira-sos {
+        left: 5px;
+        width: 15px;
+        height: 26px;
+        font-size: 10px;
+    }
+
+    #hall-ranking .hall-bandeira-alvo ~ .hall-bandeira-sos { left: 23px; }
 }
 
 :root[data-theme='light'] .hall-conquistas-slide {

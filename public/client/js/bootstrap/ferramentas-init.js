@@ -1,5 +1,6 @@
 import { initTourCalibracoes } from './calibracoes-tour.js';
 import { initCalibracoes } from './calibracoes-init.js';
+import { aplicarPermissoes, podeAcaoFerramentas, recarregarPermissoesDinamicas } from '../state/role.js';
 const TIPOS_DOCUMENTO = [
   ["PE", "PROJETO ELÉTRICO", "PRANCHAS DE PROJETO EM GERAL, ILUMINAÇÃO, TOMADAS ETC"],
   ["DE", "DIAGRAMA ELÉTRICO", "DIAGRAMAS ELÉTRICOS MULTIFILARES E UNIFILARES DOS QUADROS"],
@@ -182,6 +183,7 @@ function preencherFormulario(registro) {
   });
 
   byId("numdocSubmitText").textContent = "Salvar edição";
+  atualizarAcaoDocumento('editar');
   atualizarResultadoAtual();
 }
 
@@ -193,7 +195,14 @@ function limparFormulario() {
   byId("numdocRev").value = "REV00";
   byId("numdocSequencia").value = "00";
   byId("numdocSubmitText").textContent = "Adicionar";
+  atualizarAcaoDocumento('adicionar');
   atualizarResultadoAtual();
+}
+
+function atualizarAcaoDocumento(acao) {
+  const botao = byId('numdocSubmitText').closest('button');
+  botao.dataset.ferramentasAcao = acao;
+  aplicarPermissoes(botao);
 }
 
 function gerarMesAnoAtual() {
@@ -354,7 +363,7 @@ function initFerramentasTabs() {
 
   tabs.forEach(tab => {
     tab.addEventListener("click", () => {
-      
+      if (tab.hidden || tab.classList.contains('role-hidden')) return;
 
       const target = tab.dataset.toolTab;
 
@@ -376,6 +385,7 @@ function podeUsarFerramenta(chave) {
   if (!chave) return true;
 
   const contexto = getSaasContextoFerramentas();
+  if (contexto.bloqueado) return false;
   if (!contexto.modo_saas || contexto.acesso_total) return true;
 
   return Array.isArray(contexto.recursos) && contexto.recursos.includes(chave);
@@ -383,38 +393,15 @@ function podeUsarFerramenta(chave) {
 
 function aplicarBloqueiosFerramentas() {
   const tabs = [...document.querySelectorAll("[data-tool-tab][data-feature]")];
-  let primeiraLiberada = null;
+  tabs.forEach(tab => { tab.hidden = !podeUsarFerramenta(tab.dataset.feature); });
 
-  tabs.forEach(tab => {
-    const bloqueada = !podeUsarFerramenta(tab.dataset.feature);
-    tab.classList.toggle("locked", bloqueada);
+  const disponiveis = tabs.filter(tab => !tab.hidden && !tab.classList.contains('role-hidden'));
+  const ativa = tabs.find(tab => tab.classList.contains('active'));
+  if (disponiveis.includes(ativa)) return;
 
-    const lock = tab.querySelector(".fa-lock");
-    if (bloqueada && !lock) {
-      tab.insertAdjacentHTML("beforeend", '<i class="fa-solid fa-lock"></i>');
-    }
-
-    const panel = document.querySelector(`[data-tool-panel="${tab.dataset.toolTab}"]`);
-    if (panel) {
-      panel.classList.toggle("saas-tool-locked", bloqueada);
-      if (bloqueada && !panel.querySelector(".saas-tool-lock-overlay")) {
-        panel.insertAdjacentHTML("afterbegin", `
-          <div class="saas-tool-lock-overlay">
-            <i class="fa-solid fa-lock"></i>
-            <strong>Ferramenta não contratada</strong>
-            <span>Esta opção aparece como prévia e pode ser liberada em outro pacote.</span>
-          </div>
-        `);
-      }
-    }
-
-    if (!bloqueada && !primeiraLiberada) primeiraLiberada = tab;
-  });
-
-  const ativa = document.querySelector("[data-tool-tab].active");
-  if (ativa?.classList.contains("locked") && primeiraLiberada) {
-    primeiraLiberada.click();
-  }
+  ativa?.classList.remove('active');
+  if (ativa) document.querySelector(`[data-tool-panel="${ativa.dataset.toolTab}"]`)?.classList.remove('active');
+  disponiveis[0]?.click();
 }
 
 function ativarAbaFerramenta(nome) {
@@ -606,10 +593,10 @@ function renderTabela() {
           <button type="button" class="numdoc-icon-btn" data-action="copy" title="Copiar resultado">
             <i class="fa-solid fa-copy"></i>
           </button>
-          <button type="button" class="numdoc-icon-btn" data-action="edit" title="Editar">
+          <button type="button" class="numdoc-icon-btn" data-action="edit" data-ferramentas-acao="editar" title="Editar">
             <i class="fa-solid fa-pen"></i>
           </button>
-          <button type="button" class="numdoc-icon-btn delete" data-action="delete" title="Apagar">
+          <button type="button" class="numdoc-icon-btn delete" data-action="delete" data-ferramentas-acao="excluir" title="Apagar">
             <i class="fa-solid fa-trash"></i>
           </button>
         </div>
@@ -634,6 +621,7 @@ async function copiarTexto(texto) {
 
 function salvarRegistro(event) {
   event.preventDefault();
+  if (!podeAcaoFerramentas(byId('numdocEditId').value ? 'editar' : 'adicionar', 'tool.numdocs')) return;
   const registro = lerFormulario();
   registro.sequencia = normalizarSequencia(registro.sequencia);
   registro.mesAno = normalizarMesAno(registro.mesAno);
@@ -674,6 +662,7 @@ function lerFormularioPainel() {
 }
 
 async function gerarNumeroSeriePainel() {
+  if (!podeUsarFerramenta('tool.paineis') || !podeAcaoFerramentas('adicionar', 'tool.paineis')) return;
   const input = byId("painelNumeroSerie");
   if (!input) return;
 
@@ -728,7 +717,7 @@ function preencherFormularioPainel(painel) {
 
 async function carregarPaineis() {
   const tbody = byId("paineisTabelaBody");
-  if (!tbody) return;
+  if (!tbody || !podeAcaoFerramentas('visualizar', 'tool.paineis') || !podeUsarFerramenta('tool.paineis')) return;
 
   tbody.innerHTML = '<tr class="numdoc-empty-row"><td colspan="7">Carregando painéis...</td></tr>';
 
@@ -760,7 +749,7 @@ function renderChecklistPainel(painel) {
       <div class="painel-checklist">
         ${etapas.map(([campo, label]) => `
           <label class="painel-check" title="${escapeHtml(label)}">
-            <input type="checkbox" data-check="${campo}" ${boolValue(painel[campo]) ? "checked" : ""}>
+            <input type="checkbox" data-check="${campo}" data-ferramentas-acao="editar" data-ferramentas-campo ${boolValue(painel[campo]) ? "checked" : ""}>
             <span>${escapeHtml(label)}</span>
           </label>
         `).join("")}
@@ -783,7 +772,7 @@ function renderImagemPainel(painel) {
       ${link}
       <label class="painel-upload-btn" title="Adicionar imagens montadas">
         <i class="fa-solid fa-image"></i>
-        <input type="file" accept="image/*" data-action="upload-image" multiple>
+        <input type="file" accept="image/*" data-action="upload-image" data-ferramentas-acao="editar" data-ferramentas-campo multiple>
       </label>
     </div>
   `;
@@ -874,12 +863,12 @@ function renderPainelCard(painel) {
           <div class="painel-card-manage">
             <label class="painel-upload-btn" title="Adicionar imagens montadas">
               <i class="fa-solid fa-image"></i>
-              <input type="file" accept="image/*" data-action="upload-image" multiple>
+              <input type="file" accept="image/*" data-action="upload-image" data-ferramentas-acao="editar" data-ferramentas-campo multiple>
             </label>
-            <button type="button" class="numdoc-icon-btn" data-action="edit-panel" title="Editar painel">
+            <button type="button" class="numdoc-icon-btn" data-action="edit-panel" data-ferramentas-acao="editar" title="Editar painel">
               <i class="fa-solid fa-pen"></i>
             </button>
-            <button type="button" class="numdoc-icon-btn delete" data-action="delete-panel" title="Excluir painel">
+            <button type="button" class="numdoc-icon-btn delete" data-action="delete-panel" data-ferramentas-acao="excluir" title="Excluir painel">
               <i class="fa-solid fa-trash"></i>
             </button>
           </div>
@@ -935,10 +924,10 @@ function renderPaineis() {
       <td>${renderImagemPainel(painel)}</td>
       <td>
         <div class="painel-row-actions">
-          <button type="button" class="numdoc-icon-btn" data-action="edit-panel" title="Editar painel">
+          <button type="button" class="numdoc-icon-btn" data-action="edit-panel" data-ferramentas-acao="editar" title="Editar painel">
             <i class="fa-solid fa-pen"></i>
           </button>
-          <button type="button" class="numdoc-icon-btn delete" data-action="delete-panel" title="Excluir painel">
+          <button type="button" class="numdoc-icon-btn delete" data-action="delete-panel" data-ferramentas-acao="excluir" title="Excluir painel">
             <i class="fa-solid fa-trash"></i>
           </button>
         </div>
@@ -963,6 +952,7 @@ async function salvarPainel(event) {
   event.preventDefault();
 
   const id = byId("painelEditId")?.value;
+  if (!podeAcaoFerramentas(id ? 'editar' : 'adicionar', 'tool.paineis')) return;
   const payload = lerFormularioPainel();
   const salvar=byId("formPainelEletrico").querySelector('button[type="submit"]');
   if(salvar.disabled)return;salvar.disabled=true;byId("painelCadastroErro").textContent="";
@@ -986,6 +976,7 @@ async function salvarPainel(event) {
 }
 
 async function atualizarChecklistPainel(row, input) {
+  if (!podeAcaoFerramentas('editar', 'tool.paineis')) return;
   const id = row?.dataset.id;
   if (!id) return;
 
@@ -1011,6 +1002,7 @@ async function atualizarChecklistPainel(row, input) {
 }
 
 async function enviarImagemPainel(row, input) {
+  if (!podeAcaoFerramentas('editar', 'tool.paineis')) return;
   const id = row?.dataset.id;
   const files = [...(input.files || [])];
   if (!id || !files.length) return;
@@ -1111,7 +1103,7 @@ let painelDiagramasAtual=null,diagramasAtuais=[];
 const urlDocumentoSegura=url=>{try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)?u.href:'';}catch{return '';}};
 async function abrirDiagramasPainel(painel){painelDiagramasAtual=painel;diagramasAtuais=[];byId('painelDiagramaForm').reset();byId('painelDiagramaCompartilhar').hidden=true;byId('painelDiagramasIdentificacao').textContent=[painel.numero_serie,painel.cliente,painel.atuacao_painel].filter(Boolean).join(' · ');byId('painelDiagramasLista').innerHTML='';byId('painelDiagramasStatus').textContent='Carregando diagramas…';if(!byId('painelDiagramasDialog').open)byId('painelDiagramasDialog').showModal();await carregarDiagramasPainel();}
 async function carregarDiagramasPainel(){const id=painelDiagramasAtual?.id_painel;if(!id)return;try{const data=await requestJson(API_PAINEIS+'/'+id+'/diagramas');if(String(painelDiagramasAtual?.id_painel)!==String(id))return;diagramasAtuais=data;const painel=state.paineis.find(p=>String(p.id_painel)===String(id));if(painel){painel.diagramas_total=data.length;renderPaineis();}renderDiagramasPainel();byId('painelDiagramasStatus').textContent='';}catch(e){byId('painelDiagramasStatus').textContent=e.message;}}
-function renderDiagramasPainel(){const legado=urlDocumentoSegura(painelDiagramasAtual?.link_externo);byId('painelDiagramasLista').innerHTML=diagramasAtuais.map(d=>'<article class="painel-pdf-item" data-diagrama="'+Number(d.id)+'"><div><strong>'+escapeHtml(d.nome)+'</strong><small>'+escapeHtml(formatarData(d.criado_em))+'</small></div><div class="painel-head-actions"><a class="ferramenta-btn ferramenta-btn-ghost" href="'+escapeHtml(urlDocumentoSegura(d.url))+'" target="_blank" rel="noopener noreferrer">Abrir PDF</a><button type="button" class="ferramenta-btn ferramenta-btn-ghost" data-pdf-action="qr">Gerar QR / Link</button><button type="button" class="ferramenta-btn ferramenta-btn-ghost painel-pdf-delete" data-pdf-action="remover">Excluir</button></div></article>').join('') || '<p class="painel-muted">Nenhum diagrama anexado. Envie o primeiro PDF acima.</p>';if(legado)byId('painelDiagramasLista').insertAdjacentHTML('beforeend','<p class="painel-muted">Documento anterior: <a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(legado)+'">Abrir link já cadastrado</a></p>');}
+function renderDiagramasPainel(){const legado=urlDocumentoSegura(painelDiagramasAtual?.link_externo);byId('painelDiagramasLista').innerHTML=diagramasAtuais.map(d=>'<article class="painel-pdf-item" data-diagrama="'+Number(d.id)+'"><div><strong>'+escapeHtml(d.nome)+'</strong><small>'+escapeHtml(formatarData(d.criado_em))+'</small></div><div class="painel-head-actions"><a class="ferramenta-btn ferramenta-btn-ghost" href="'+escapeHtml(urlDocumentoSegura(d.url))+'" target="_blank" rel="noopener noreferrer">Abrir PDF</a><button type="button" class="ferramenta-btn ferramenta-btn-ghost" data-pdf-action="qr" data-ferramentas-acao="editar">Gerar QR / Link</button><button type="button" class="ferramenta-btn ferramenta-btn-ghost painel-pdf-delete" data-pdf-action="remover" data-ferramentas-acao="excluir">Excluir</button></div></article>').join('') || '<p class="painel-muted">Nenhum diagrama anexado. Envie o primeiro PDF acima.</p>';if(legado)byId('painelDiagramasLista').insertAdjacentHTML('beforeend','<p class="painel-muted">Documento anterior: <a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(legado)+'">Abrir link já cadastrado</a></p>');}
 function compartilharDiagramaPainel(d){const url=urlDocumentoSegura(d.url);if(!url)return;const a=byId('painelDiagramaLink');a.href=url;a.textContent=url;byId('painelDiagramaCompartilhar').hidden=false;const img=byId('painelDiagramaQr');byId('painelDiagramaQrStatus').textContent='Gerando QR Code…';img.hidden=false;img.onload=()=>byId('painelDiagramaQrStatus').textContent='';img.onerror=()=>{img.hidden=true;byId('painelDiagramaQrStatus').textContent='Não foi possível carregar o QR Code. Use o link abaixo.';};img.src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(url);}
 function initJanelasPaineis(){
  byId('painelNovo').addEventListener('click',async()=>{await limparFormularioPainel();abrirCadastroPainel();});byId('painelAtualizar').addEventListener('click',carregarPaineis);byId('painelBusca').addEventListener('input',renderPaineis);
@@ -1119,7 +1111,7 @@ function initJanelasPaineis(){
  for(const ev of ['input','change'])byId('formPainelEletrico').addEventListener(ev,atualizarProgressoCadastro);
  byId('painelCadastroDiagramas').addEventListener('click',()=>{const p=state.paineis.find(p=>String(p.id_painel)===byId('painelEditId').value);if(p)abrirDiagramasPainel(p);});
  byId('painelDiagramaCopiar').addEventListener('click',()=>copiarTexto(byId('painelDiagramaLink').href));
- byId('painelDiagramaForm').addEventListener('submit',async ev=>{ev.preventDefault();const file=byId('painelDiagramaArquivo').files[0];if(!file)return;const status=byId('painelDiagramasStatus');if(file.size>20*1024*1024 || !/\.pdf$/i.test(file.name)){status.textContent='Selecione um PDF de até 20 MB.';return;}const id=painelDiagramasAtual.id_painel,button=ev.currentTarget.querySelector('button[type="submit"]'),dados=new FormData();dados.append('arquivo',file);button.disabled=true;status.textContent='Enviando PDF para a nuvem…';try{await requestJson(API_PAINEIS+'/'+id+'/diagramas',{method:'POST',body:dados});byId('painelDiagramaForm').reset();await carregarDiagramasPainel();status.textContent='Diagrama anexado. Use Gerar QR / Link para compartilhar.';}catch(e){status.textContent=e.message;}finally{button.disabled=false;}});
+ byId('painelDiagramaForm').addEventListener('submit',async ev=>{ev.preventDefault();if(!podeAcaoFerramentas('editar','tool.paineis'))return;const file=byId('painelDiagramaArquivo').files[0];if(!file)return;const status=byId('painelDiagramasStatus');if(file.size>20*1024*1024 || !/\.pdf$/i.test(file.name)){status.textContent='Selecione um PDF de até 20 MB.';return;}const id=painelDiagramasAtual.id_painel,button=ev.currentTarget.querySelector('button[type="submit"]'),dados=new FormData();dados.append('arquivo',file);button.disabled=true;status.textContent='Enviando PDF para a nuvem…';try{await requestJson(API_PAINEIS+'/'+id+'/diagramas',{method:'POST',body:dados});byId('painelDiagramaForm').reset();await carregarDiagramasPainel();status.textContent='Diagrama anexado. Use Gerar QR / Link para compartilhar.';}catch(e){status.textContent=e.message;}finally{button.disabled=false;}});
  byId('painelDiagramasLista').addEventListener('click',async ev=>{const b=ev.target.closest('[data-pdf-action]');if(!b)return;const d=diagramasAtuais.find(d=>String(d.id)===b.closest('[data-diagrama]').dataset.diagrama);if(!d)return;if(b.dataset.pdfAction==='qr'){compartilharDiagramaPainel(d);return;}if(!confirm('Excluir este diagrama e o PDF na nuvem?'))return;b.disabled=true;try{await requestJson(API_PAINEIS+'/'+painelDiagramasAtual.id_painel+'/diagramas/'+d.id,{method:'DELETE'});byId('painelDiagramaCompartilhar').hidden=true;await carregarDiagramasPainel();}catch(e){byId('painelDiagramasStatus').textContent=e.message;b.disabled=false;}});
 }
 
@@ -1208,9 +1200,12 @@ function initEventos() {
 }
 
 export async function initFerramentas() {
+  const aba = document.querySelector('[data-tool-tab]');
+  await recarregarPermissoesDinamicas();
+  if (!aba?.isConnected || !podeAcaoFerramentas('visualizar')) return;
   initFerramentasTabs();
-  initTourCalibracoes(initCalibracoes());
   aplicarBloqueiosFerramentas();
+  initTourCalibracoes(initCalibracoes());
   if (sessionStorage.getItem("ferramentas_focus_painel")) ativarAbaFerramenta("paineis");
   popularTiposDocumento();
   await Promise.all([

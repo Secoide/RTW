@@ -133,6 +133,7 @@ $(document).on('click', '.bt_fixar', function () {
 
 //Ao clicar no botao PRIORIZAR deixa o painel OS com atençao 
 $(document).on('click', '.bt_prioridade', function () {
+    if (this.getAttribute('aria-disabled') !== 'false') return;
     const $os = $(this).closest('.painel_OS');
     const osID = $os.find('.lbl_OS').text().trim();
     const $icon = $(this);

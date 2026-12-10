@@ -1,9 +1,13 @@
 import { escapeHtml } from "../utils/material.utils.js";
 
+const resultadosConferencia = new Set(['ok', 'faltando', 'nao_encontrado']);
+const itemVerificado = item => resultadosConferencia.has(item.conferencia_status);
+
 const state = {
   listas: [],
   listasConferencia: [],
   listaAtual: null,
+  atendimentoOcupado: false,
   materiais: [],
   conferencia: {
     lista: null,
@@ -35,6 +39,14 @@ export async function initEstoque() {
 }
 
 function initEstoqueEventos() {
+  $(document).off('materiais:fluxo-alterado.estoqueConferencia')
+    .on('materiais:fluxo-alterado.estoqueConferencia', () => {
+      if (document.getElementById('estoqueMaterial')) atualizarListasConferencia().catch(console.error);
+    });
+  $(document).off('click.estoqueComecarSeparacao', '#btnEstoqueComecarSeparacao')
+    .on('click.estoqueComecarSeparacao', '#btnEstoqueComecarSeparacao', () => controlarAtendimentoEstoque(true));
+  $(document).off('click.estoqueEncerrarSeparacao', '#btnEstoqueEncerrarSeparacao')
+    .on('click.estoqueEncerrarSeparacao', '#btnEstoqueEncerrarSeparacao', () => controlarAtendimentoEstoque(false));
   $(document)
     .off("click.estoqueAtualizar", "#btnAtualizarEstoque")
     .on("click.estoqueAtualizar", "#btnAtualizarEstoque", async function () {
@@ -43,6 +55,13 @@ function initEstoqueEventos() {
       } catch (err) {
         renderErroEstoque(err);
       }
+    });
+
+  $(document)
+    .off("click.estoqueFiltrosMobile", "#btnEstoqueFiltros")
+    .on("click.estoqueFiltrosMobile", "#btnEstoqueFiltros", function () {
+      const filtros = document.getElementById(this.getAttribute("aria-controls"));
+      this.setAttribute("aria-expanded", String(filtros.classList.toggle("estoque-filtros-abertos")));
     });
 
   $(document)
@@ -143,6 +162,19 @@ function initEstoqueEventos() {
 
       renderTabelaEstoque(getMateriaisFiltrados());
     });
+
+  const campoOrdenacao = document.getElementById("estoqueOrdenarMaterialCampo");
+  const direcaoOrdenacao = document.getElementById("estoqueOrdenarMaterialDirecao");
+  if (campoOrdenacao && direcaoOrdenacao) {
+    const colunas = document.querySelectorAll("#estoqueMaterialTable thead th[data-sort]");
+    campoOrdenacao.replaceChildren(...Array.from(colunas, coluna => new Option(coluna.textContent.trim(), coluna.dataset.sort)));
+    campoOrdenacao.value = state.ordenacaoMateriais.campo;
+    direcaoOrdenacao.value = state.ordenacaoMateriais.direcao;
+    $(campoOrdenacao).add(direcaoOrdenacao).off("change.estoqueOrdenacaoMobile").on("change.estoqueOrdenacaoMobile", () => {
+      state.ordenacaoMateriais = { campo: campoOrdenacao.value, direcao: direcaoOrdenacao.value };
+      renderTabelaEstoque(getMateriaisFiltrados());
+    });
+  }
 
   $(document)
     .off("click.estoqueLimparFiltros", "#btnLimparFiltrosEstoque")
@@ -245,6 +277,9 @@ function initEstoqueEventos() {
     .off("click.estoqueFecharConferencia", "#btnFecharConferenciaEstoque")
     .on("click.estoqueFecharConferencia", "#btnFecharConferenciaEstoque", fecharConferenciaEstoque);
 
+  $(document).off('click.estoqueConferenciaFinal', '#btnConcluirConferenciaEstoque')
+    .on('click.estoqueConferenciaFinal', '#btnConcluirConferenciaEstoque', concluirConferenciaEstoque);
+
   $(document)
     .off("click.estoqueConferenciaNav", "#btnConferenciaAnterior, #btnConferenciaProximo")
     .on("click.estoqueConferenciaNav", "#btnConferenciaAnterior, #btnConferenciaProximo", function () {
@@ -274,12 +309,11 @@ async function carregarEstoque() {
   $("#estoqueListasPendentes").html(`<div class="estoque-empty">Carregando pendências...</div>`);
   $("#estoqueListasConferencia").html(`<div class="estoque-empty">Carregando conferências...</div>`);
 
-  const [listas, listasConferencia] = await Promise.all([
+  const [listas] = await Promise.all([
     $.get("/api/materiais/listas/estoque/pendentes"),
-    $.get("/api/materiais/listas/conferencia/finalizadas")
+    atualizarListasConferencia()
   ]);
   state.listas = listas || [];
-  state.listasConferencia = listasConferencia || [];
 
   const focoLista = sessionStorage.getItem("estoque_focus_lista");
   if (focoLista) {
@@ -292,7 +326,6 @@ async function carregarEstoque() {
   }
 
   renderListasEstoque();
-  renderListasConferencia();
 
   if (focoLista) {
     if (state.listas.some(lista => String(lista.id) === focoLista)) {
@@ -326,6 +359,7 @@ async function carregarEstoque() {
 }
 
 function renderErroEstoque(err) {
+  $('#btnEstoqueComecarSeparacao, #btnEstoqueEncerrarSeparacao').prop('hidden', true);
   console.error("Erro ao carregar estoque:", err);
   state.listas = [];
   state.listasConferencia = [];
@@ -397,11 +431,13 @@ function renderListasEstoque() {
     const prioridade = normalizarPrioridade(lista.prioridade);
 
     return `
-      <button type="button" class="estoque-lista-card" data-lista="${lista.id}">
+      <button type="button" class="estoque-lista-card${prioridade === 'urgente' ? ' estoque-lista-card-urgente' : ''}" data-lista="${lista.id}">
+        ${prioridade === 'urgente' ? '<i class="fa-solid fa-flag estoque-urgente-bandeira" aria-hidden="true"></i>' : ''}
         <div class="estoque-card-top">
           <strong class="estoque-lista-nome" title="${escapeHtml(lista.titulo || `Lista #${lista.id}`)}">${escapeHtml(lista.titulo || `Lista #${lista.id}`)}</strong>
-          <span class="estoque-lista-os">OS ${escapeHtml(lista.id_os)} · ${escapeHtml(formatarPrioridade(prioridade))}</span>
+          <span class="estoque-lista-os">OS ${escapeHtml(lista.id_os)} · ${prioridade === 'urgente' ? '<span class="estoque-lista-urgente"><i class="fa-solid fa-flag" aria-hidden="true"></i> Urgente</span>' : escapeHtml(formatarPrioridade(prioridade))}</span>
           <small title="${escapeHtml(descricao)}">${escapeHtml(descricao)}</small>
+          ${lista.em_separacao ? `<small class="estoque-em-separacao">Em separação · ${escapeHtml(lista.separacao_responsavel || 'Em atendimento')}</small>` : ''}
         </div>
         <div class="estoque-card-progress">
           <b>${resumo.percentualSeparado.toFixed(0)}%</b>
@@ -425,7 +461,7 @@ function renderListasConferencia() {
   if (!state.listasConferencia.length) {
     $("#estoqueListasConferencia").html(`
       <div class="estoque-empty">
-        Nenhuma lista finalizada aguardando conferência.
+        Nenhuma conferência solicitada.
       </div>
     `);
     return;
@@ -470,7 +506,8 @@ function renderDetalheLista(lista, materiais) {
   const resumo = calcularResumoMateriais(materiais);
 
   $("#estoqueListaTitulo").text(`OS ${lista.id_os} | ${lista.titulo || `Lista #${lista.id}`}`);
-  $("#estoqueListaResumo").text(`${lista.cliente || "Cliente não informado"} | ${lista.os_descricao || lista.descricao || "Lista de materiais"}`);
+  $("#estoqueListaResumo").text(`${lista.cliente || "Cliente não informado"} | ${lista.os_descricao || lista.descricao || "Lista de materiais"}${lista.em_separacao ? ` | Em separação por ${lista.separacao_responsavel || 'colaborador'}` : ''}`);
+  atualizarBotoesSeparacao(lista);
   $("#btnEstoqueExportarPDF").prop("hidden", false);
   $("#btnEstoqueEnviarCompras").prop("hidden", false);
 
@@ -492,6 +529,7 @@ function renderDetalheLista(lista, materiais) {
 }
 
 function renderDetalheVazio() {
+  $('#btnEstoqueComecarSeparacao, #btnEstoqueEncerrarSeparacao').prop('hidden', true);
   $("#estoqueListaTitulo").text("Nenhuma pendência");
   $("#btnEstoqueExportarPDF").prop("hidden", true);
   $("#estoqueListaResumo").text("Quando uma lista chegar no estágio de Estoque, ela aparecerá aqui.");
@@ -506,16 +544,24 @@ function renderDetalheVazio() {
 
 async function abrirConferenciaEstoque(idLista) {
   const lista = state.listasConferencia.find(item => Number(item.id) === Number(idLista));
-  if (!lista) return;
+  const modal = document.getElementById('modalConferenciaEstoque');
+  if (!lista || !modal || state.conferencia.ocupado) return;
 
-  const materiais = await $.get(`/api/materiais/os/${lista.id_os}?id_lista=${encodeURIComponent(idLista)}`);
+  let materiais;
+  try {
+    materiais = await $.get(`/api/materiais/os/${lista.id_os}?id_lista=${encodeURIComponent(idLista)}`);
+  } catch (erro) {
+    alert(erro.responseJSON?.erro || 'Não foi possível abrir a conferência.');
+    return;
+  }
+  if (!modal.isConnected || state.conferencia.ocupado) return;
   state.conferencia = {
     lista,
     materiais: (materiais || []).map(normalizarMaterialConferencia),
     indice: 0
   };
 
-  const primeiroPendente = state.conferencia.materiais.findIndex(item => !item.conferencia_status);
+  const primeiroPendente = state.conferencia.materiais.findIndex(item => !itemVerificado(item));
   if (primeiroPendente >= 0) state.conferencia.indice = primeiroPendente;
 
   $("#modalConferenciaEstoque").prop("hidden", false);
@@ -523,6 +569,7 @@ async function abrirConferenciaEstoque(idLista) {
 }
 
 function fecharConferenciaEstoque() {
+  if (state.conferencia.ocupado) return;
   $("#modalConferenciaEstoque").prop("hidden", true);
   state.conferencia = { lista: null, materiais: [], indice: 0 };
 }
@@ -597,50 +644,90 @@ function renderConferenciaAtual() {
 }
 
 function atualizarRodapeConferencia() {
-  const total = state.conferencia.materiais.length;
-  const indice = state.conferencia.indice;
-  const conferidos = state.conferencia.materiais.filter(item => item.conferencia_status).length;
+  const { materiais, indice, ocupado } = state.conferencia;
+  const total = materiais.length;
+  const conferidos = materiais.filter(itemVerificado).length;
+  const divergencias = conferidos - materiais.filter(item => item.conferencia_status === 'ok').length;
   const percentual = total ? (conferidos / total) * 100 : 0;
 
-  $("#conferenciaContador").text(total ? `Item ${indice + 1} de ${total} | ${conferidos} conferido(s)` : "Item 0 de 0");
+  $("#conferenciaContador").text(total ? `Item ${indice + 1} de ${total} | ${conferidos} verificado(s)` : "Item 0 de 0");
   $("#conferenciaBarra").css("width", `${percentual.toFixed(0)}%`);
-  $("#btnConferenciaAnterior").prop("disabled", indice <= 0);
-  $("#btnConferenciaProximo").prop("disabled", !total || indice >= total - 1);
+  $("#btnConferenciaAnterior").prop("disabled", !!ocupado || indice <= 0);
+  $("#btnConferenciaProximo").prop("disabled", !!ocupado || !total || indice >= total - 1);
+  $('#btnFecharConferenciaEstoque, #conferenciaMaterialAtual button, #conferenciaMaterialAtual input').prop('disabled', !!ocupado);
+  $('#btnConcluirConferenciaEstoque').prop('disabled', !!ocupado || !total || conferidos !== total);
+  const pendentes = total - conferidos;
+  const resumo = [pendentes ? `${pendentes} a verificar` : '', divergencias ? `${divergencias} com divergência` : ''].filter(Boolean).join(' · ');
+  $('#conferenciaStatusFinal').text(total ? resumo || 'Todos os materiais com OK' : '');
 }
 
 async function salvarConferenciaAtual(status, faltando = 0) {
-  const item = state.conferencia.materiais[state.conferencia.indice];
-  if (!item) return;
+  const conferencia = state.conferencia;
+  const item = conferencia.materiais[conferencia.indice];
+  if (!item || conferencia.ocupado) return;
 
   if (status === "faltando" && (!faltando || faltando <= 0)) {
     alert("Informe a quantidade que está faltando.");
     return;
   }
 
-  await $.ajax({
-    url: `/api/materiais/os/conferencia/${item.id}`,
-    method: "PUT",
-    contentType: "application/json",
-    data: JSON.stringify({ status, faltando })
-  });
+  conferencia.ocupado = true;
+  atualizarRodapeConferencia();
+  try {
+    await $.ajax({
+      url: `/api/materiais/os/conferencia/${item.id}`,
+      method: "PUT",
+      contentType: "application/json",
+      data: JSON.stringify({ status, faltando })
+    });
+  } catch (erro) {
+    alert(erro.responseJSON?.erro || 'Não foi possível salvar a conferência do item.');
+    return;
+  } finally {
+    conferencia.ocupado = false;
+    atualizarRodapeConferencia();
+  }
 
   item.conferencia_status = status;
   item.conferencia_faltando = status === "faltando" ? faltando : null;
   item.conferencia_em = new Date().toISOString();
 
-  const proximoPendente = state.conferencia.materiais.findIndex((material, index) => index > state.conferencia.indice && !material.conferencia_status);
-  if (proximoPendente >= 0) {
-    state.conferencia.indice = proximoPendente;
-  } else if (state.conferencia.indice < state.conferencia.materiais.length - 1) {
-    state.conferencia.indice += 1;
+  if (state.conferencia === conferencia) {
+    const proximoPendente = conferencia.materiais.findIndex((material, index) => index > conferencia.indice && !itemVerificado(material));
+    if (proximoPendente >= 0) conferencia.indice = proximoPendente;
+    else if (conferencia.indice < conferencia.materiais.length - 1) conferencia.indice += 1;
+    renderConferenciaAtual();
   }
-
-  renderConferenciaAtual();
-  await atualizarListasConferencia();
+  await atualizarListasConferencia().catch(console.error);
 }
 
+async function concluirConferenciaEstoque() {
+  const conferencia = state.conferencia;
+  if (!conferencia.lista || conferencia.ocupado || !conferencia.materiais.length ||
+    !conferencia.materiais.every(itemVerificado)) return;
+  conferencia.ocupado = true;
+  atualizarRodapeConferencia();
+  try {
+    await $.post(`/api/materiais/listas/${encodeURIComponent(conferencia.lista.id)}/conferencia/concluir`);
+  } catch (erro) {
+    alert(erro.responseJSON?.erro || 'Não foi possível concluir a conferência.');
+    return;
+  } finally {
+    conferencia.ocupado = false;
+    if (state.conferencia === conferencia) atualizarRodapeConferencia();
+  }
+  if (state.conferencia === conferencia) fecharConferenciaEstoque();
+  await atualizarListasConferencia().catch(console.error);
+}
+
+let consultaConferencia = 0;
 async function atualizarListasConferencia() {
-  state.listasConferencia = await $.get("/api/materiais/listas/conferencia/finalizadas") || [];
+  const fila = document.getElementById('estoqueListasConferencia');
+  if (!fila) return;
+  const consulta = ++consultaConferencia;
+  const listas = await $.get('/api/materiais/listas/conferencia/finalizadas');
+  if (!fila.isConnected || consulta !== consultaConferencia) return;
+  state.listasConferencia = listas || [];
   renderListasConferencia();
 }
 
@@ -692,6 +779,7 @@ function renderTabelaEstoque(materiais) {
   }
 
   const materiaisOrdenados = getMateriaisOrdenados(materiais);
+  const campoVazio = valor => ["", "-"].includes(String(valor ?? "").trim());
   const html = materiaisOrdenados.map(item => {
     const total = Number(item.quantidade_estoque || 0);
     const separado = Number(item.quantidade_separada_estoque || 0);
@@ -702,23 +790,24 @@ function renderTabelaEstoque(materiais) {
       ? `<div class="estoque-material-livre-icone" title="Material específico sem cadastro"><i class="fa-solid fa-file-circle-question"></i></div>`
       : `<img class="estoque-material-img" src="${escapeHtml(imgSrc)}" alt="" loading="lazy" decoding="async">`;
     const observacao = item.observacao || item.obs || "";
+    const unidade = escapeHtml(item.unidade || "");
 
     return `
-      <tr data-id="${item.id}">
-        <td>${escapeHtml(item.categoria || "-")}</td>
-        <td>
+      <tr data-id="${item.id}" role="row">
+        <td class="estoque-material-categoria" role="cell">${escapeHtml(item.categoria || "-")}</td>
+        <td class="estoque-material-foto" role="cell">
           ${fotoHtml}
         </td>
-        <td class="estoque-material-desc">
+        <td class="estoque-material-desc" role="cell">
           <strong>${escapeHtml(item.nome || "-")}</strong>
           ${item.atributos ? `<span>${escapeHtml(item.atributos)}</span>` : ""}
         </td>
-        <td>${escapeHtml(item.codigo || "-")}</td>
-        <td>${escapeHtml(item.fabricante || "-")}</td>
-        <td class="estoque-material-observacao" title="${escapeHtml(observacao)}">${escapeHtml(observacao || "-")}</td>
-        <td>${total}</td>
-        <td>${escapeHtml(item.unidade || "-")}</td>
-        <td>
+        <td data-rotulo="Referência" data-vazio="${campoVazio(item.codigo)}" role="cell">${escapeHtml(item.codigo || "-")}</td>
+        <td data-rotulo="Fabricante" data-vazio="${campoVazio(item.fabricante)}" role="cell">${escapeHtml(item.fabricante || "-")}</td>
+        <td class="estoque-material-observacao" data-rotulo="Observação" data-vazio="${campoVazio(observacao)}" role="cell" title="${escapeHtml(observacao)}">${escapeHtml(observacao || "-")}</td>
+        <td class="estoque-material-quantidade" data-rotulo="Qtd." role="cell">${total}${unidade ? ` <span class="estoque-unidade-mobile">${unidade}</span>` : ""}</td>
+        <td class="estoque-material-unidade" role="cell">${unidade || "-"}</td>
+        <td class="estoque-material-separacao" data-rotulo="Separação" role="cell">
           <div class="estoque-separacao-info">
             <span>${separado}/${total}</span>
             <div class="estoque-item-progress">
@@ -726,9 +815,10 @@ function renderTabelaEstoque(materiais) {
             </div>
           </div>
         </td>
-        <td class="col-acoes">
-          <button class="estoque-separar" data-id="${item.id}" title="Separar item">
+        <td class="col-acoes" role="cell">
+          <button class="estoque-separar" data-id="${item.id}" title="Separar item" aria-label="Separar item">
             <i class="fa-solid fa-box-open"></i>
+            <span class="estoque-separar-rotulo">Separar</span>
           </button>
         </td>
       </tr>
@@ -739,10 +829,14 @@ function renderTabelaEstoque(materiais) {
 }
 
 function atualizarCabecalhoOrdenacaoEstoque() {
+  const { campo, direcao } = state.ordenacaoMateriais;
+  $("#estoqueOrdenarMaterialCampo").val(campo);
+  $("#estoqueOrdenarMaterialDirecao").val(direcao);
   $("#estoqueMaterialTable thead th[data-sort]")
-    .removeClass("sort-asc sort-desc")
-    .filter(`[data-sort="${state.ordenacaoMateriais.campo}"]`)
-    .addClass(state.ordenacaoMateriais.direcao === "asc" ? "sort-asc" : "sort-desc");
+    .removeClass("sort-asc sort-desc").removeAttr("aria-sort")
+    .filter(`[data-sort="${campo}"]`)
+    .addClass(direcao === "asc" ? "sort-asc" : "sort-desc")
+    .attr("aria-sort", direcao === "asc" ? "ascending" : "descending");
 }
 
 function getMateriaisOrdenados(materiais) {
@@ -908,6 +1002,67 @@ function renderLinhaPDFEstoque(item) {
       <td><div class="campo-nao-tem"></div></td>
     </tr>
   `;
+}
+
+function atualizarBotoesSeparacao(lista) {
+  const emAtendimento = Boolean(lista.em_separacao);
+  const outroUsuario = emAtendimento && String(lista.separacao_usuario_id) !== String(sessionStorage.getItem('id_usuario'));
+  $('#btnEstoqueComecarSeparacao').prop('hidden', false)
+    .prop('disabled', state.atendimentoOcupado)
+    .attr('aria-disabled', String(lista.pode_separar === false || outroUsuario))
+    .html(`<i class="fa-solid fa-${emAtendimento ? 'box-open' : 'play'}"></i> ${emAtendimento ? outroUsuario ? 'Em separação' : 'Continuar separação' : 'Começar separação'}`);
+  $('#btnEstoqueEncerrarSeparacao').prop('hidden', !emAtendimento)
+    .prop('disabled', state.atendimentoOcupado).attr('aria-disabled', String(lista.pode_separar === false));
+}
+
+function abrirPrimeiroItemSeparacao() {
+  const linhas = [...document.querySelectorAll('#estoqueMaterialTable > tbody > tr[data-id]')];
+  const primeira = linhas.find(row => {
+    const item = state.materiais.find(m => String(m.id) === row.dataset.id);
+    return item && Number(item.quantidade_estoque || 0) > Number(item.quantidade_separada_estoque || 0);
+  }) || linhas[0];
+  if (primeira) {
+    abrirControleSeparacao($(primeira));
+    primeira.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+async function controlarAtendimentoEstoque(iniciar) {
+  const lista = state.listaAtual;
+  if (!lista?.id || state.atendimentoOcupado) return;
+  if (lista.pode_separar === false) {
+    alert('Seu usuário não pode iniciar ou encerrar esta separação. A ação está disponível para o criador da lista, o setor Almoxarifado/Estoque e o administrador.');
+    return;
+  }
+  if (iniciar && lista.em_separacao && String(lista.separacao_usuario_id) !== String(sessionStorage.getItem('id_usuario'))) {
+    alert(`Esta lista já está sendo separada por ${lista.separacao_responsavel || 'outro colaborador'}.`);
+    return;
+  }
+  if (iniciar && lista.em_separacao) { abrirPrimeiroItemSeparacao(); return; }
+  const titulo = iniciar ? 'Começar separação?' : 'Encerrar separação?';
+  const mensagem = iniciar ? `Iniciar a separação da lista "${lista.titulo}" da OS ${lista.id_os}? Ela aparecerá em atendimento no fluxo geral.`
+    : 'O atendimento será encerrado no fluxo. As quantidades salvas serão mantidas e a lista continuará no Estoque.';
+  state.atendimentoOcupado = true;
+  atualizarBotoesSeparacao(lista);
+  try {
+    const aceito = window.Swal?.fire ? (await window.Swal.fire({ title: titulo, text: mensagem, icon: 'question', showCancelButton: true,
+      confirmButtonText: iniciar ? 'Começar separação' : 'Encerrar separação', cancelButtonText: 'Cancelar',
+      confirmButtonColor: iniciar ? '#217346' : '#b52d35', cancelButtonColor: '#b52d35' })).isConfirmed : confirm(mensagem);
+    if (!aceito) return;
+    await $.ajax({ url: `/api/materiais/listas/${lista.id}/separacao`, method: 'POST', contentType: 'application/json',
+      data: JSON.stringify({ iniciar, confirmado: true }) });
+    await atualizarCardListaAtual();
+    if (String(state.listaAtual?.id) === String(lista.id)) {
+      await selecionarListaEstoque(lista.id);
+      if (iniciar) abrirPrimeiroItemSeparacao();
+    }
+  } catch (erro) {
+    console.error('Erro ao alterar atendimento da separação:', erro);
+    alert(erro.responseJSON?.erro || 'Não foi possível atualizar a separação. Tente novamente.');
+  } finally {
+    state.atendimentoOcupado = false;
+    if (state.listaAtual) atualizarBotoesSeparacao(state.listaAtual);
+  }
 }
 
 function abrirControleSeparacao($tr) {

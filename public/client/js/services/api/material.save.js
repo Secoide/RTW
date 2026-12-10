@@ -40,7 +40,9 @@ export async function salvarNovoMaterial($tr) {
     payload.material_livre_descricao = descricaoLivre;
   }
 
-  return await $.post("/api/materiais/os/cadastrar", payload);
+  const resposta = await $.post("/api/materiais/os/cadastrar", payload);
+  $(document).trigger('material:item-salvo', [{ linha: $tr[0], id: resposta.id, quantidade }]);
+  return resposta;
 }
 
 

@@ -47,7 +47,8 @@ export function initLoginForm() {
         salvarLoginLembrado(username);
         salvarSessao(res.usuario);
         limparUltimaPaginaAposLogin();
-        window.location.href = form.dataset.redirect || "/carregamento";
+        const retorno = new URLSearchParams(window.location.search).get('retorno');
+        window.location.href = retorno === '/fluxo-geral' ? '/fluxo-geral' : form.dataset.redirect || "/carregamento";
         return;
       }
 

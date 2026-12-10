@@ -1,11 +1,14 @@
 
 import { preencherTabelaColaboradoresRH } from "../../bootstrap/rh-init.js";
+import { carregarPermissoesDinamicas, podeAcaoRH } from "../../state/role.js";
 import {
     preencherCbxColaborador,
     preencherCbxExame
 } from "./populate-combobox.js";
 
 async function open_form_AnexarExame(idColab, idExame) {
+    await carregarPermissoesDinamicas();
+    if (!podeAcaoRH(Number(idExame) === 3 ? 'desligarColaborador' : 'anexarExame')) return;
     const $wrap = $('#form_anexarExame');
 
     try {
@@ -17,6 +20,9 @@ async function open_form_AnexarExame(idColab, idExame) {
         // espera preencher os combos
         await preencherCbxColaborador();
         await preencherCbxExame();
+        $('#selectExame option').filter((_, opcao) => opcao.value && !podeAcaoRH(
+            Number(opcao.value) === 3 ? 'desligarColaborador' : 'anexarExame'
+        )).remove();
         initControleVencimentoExame();
         initSubmit(idColab != null);
         // agora seleciona o colaborador

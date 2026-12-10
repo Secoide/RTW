@@ -3,6 +3,8 @@ import { transferirColaboradores } from "../../services/sockets/colaboradores-so
 
 let fp; // instância global do flatpickr
 
+import { podeAcaoProgramacao } from "../../state/role.js";
+
 function initCalendario() {
     const el = document.getElementById("datasMultiHidden");
     if (!el) {
@@ -47,6 +49,7 @@ export function initColaboradoresTransferencia(socket) {
     });
     // Ativar/confirmar seleção
     $(document).on("click.transferenciaColabs", ".bt_transferirColabs", function () {
+        if (!podeAcaoProgramacao('editar')) return;
         const $btn = $(this);
         $("#abrirCalendario").attr("data-count", "");
 
@@ -116,6 +119,7 @@ export function initColaboradoresTransferencia(socket) {
     });
 
     $(document).on('click.transferenciaColabs', '#confirmarTransferencia', async function () {
+        if (!podeAcaoProgramacao('editar')) return;
         const datas = fp ? fp.selectedDates.map(d => fp.formatDate(d, 'Y-m-d')) : [];
         if (!datas.length || !window.transferenciaColabs?.length) {
             alert('Selecione ao menos uma data e colaboradores.');

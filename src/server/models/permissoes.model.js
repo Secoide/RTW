@@ -1,6 +1,9 @@
 const connection = require('../config/db');
+const { garantirColunaSetorColaborador, setorColaboradorSQL } = require('./colaborador-setor.model');
 
 let tabelasGarantidas = false;
+const PRIORIDADE_VINCULO = { usuario: 1, cargo: 2, setor: 3 };
+const ACOES_INDIVIDUAIS = ['adicionar', 'editar', 'excluir'];
 
 const RECURSOS_PADRAO = [
   ['menu.inicio', 'Início', 'fa-house', 'Acesso à página inicial'],
@@ -10,10 +13,14 @@ const RECURSOS_PADRAO = [
   ['menu.projetos', 'Projetos', 'fa-briefcase', 'Projetos operacionais'],
   ['menu.spda', 'SPDA', 'fa-cloud-bolt', 'Diagramas e registros SPDA'],
   ['menu.materiais', 'Controle de fluxo', 'fa-diagram-project', 'Fluxo de materiais'],
+  ['menu.fluxo_geral_materiais', 'Fluxo geral de materiais', 'fa-route', 'Mapa de todas as OS e listas por setor'],
   ['menu.estoque', 'Estoque', 'fa-warehouse', 'Movimentações do estoque'],
   ['menu.catalogo_materiais', 'Acervo de Materiais', 'fa-layer-group', 'Catálogo de materiais'],
   ['menu.prototipo_atributos', 'Protótipo Atributos', 'fa-share-nodes', 'Protótipo de atributos'],
   ['menu.ferramentas', 'Ferramentas', 'fa-screwdriver-wrench', 'Ferramentas do sistema'],
+  ['tool.calibracoes', 'Calibrações', 'fa-gauge-high', 'Equipamentos, calendário e certificados de calibração'],
+  ['tool.paineis', 'Registros Painel Elétrico', 'fa-table-list', 'Registros, produção e documentação de painéis elétricos'],
+  ['tool.numdocs', 'Numeração Documentos', 'fa-file-signature', 'Geração e consulta de números de documentos'],
   ['menu.gestao', 'Gestão', 'fa-book', 'Cadastros de gestão'],
   ['menu.ferias', 'Férias', 'fa-calendar', 'Controle de férias'],
   ['menu.admin', 'Admin', 'fa-user-gear', 'Administração do sistema'],
@@ -99,10 +106,11 @@ async function listarRecursos() {
   return rows;
 }
 
-async function listarAlvos() {
+async function listarUsuariosConfiguraveis(id = null) {
   await garantirTabelas();
+  await garantirColunaSetorColaborador();
   const [usuarios] = await connection.query(`
-    SELECT f.id, f.nome, f.mail, f.cargo AS id_cargo,
+    SELECT f.id, f.nome, f.mail, f.cargo AS id_cargo, ${setorColaboradorSQL} AS id_setor,
            COALESCE(c.cargo, 'Sem cargo') AS cargo
     FROM funcionarios f
     LEFT JOIN tb_cargos c ON c.id = f.cargo
@@ -112,8 +120,14 @@ async function listarAlvos() {
       AND COALESCE(c.nivel_acesso, 0) <> 99
       AND COALESCE(s.nivel_acesso, 0) <> 99
       AND LOWER(TRIM(COALESCE(c.cargo, ''))) NOT IN ('admin', 'administrador')
+      ${id === null ? '' : 'AND f.id = ?'}
     ORDER BY f.nome ASC
-  `);
+  `, id === null ? [] : [id]);
+  return usuarios;
+}
+
+async function listarAlvos() {
+  const usuarios = await listarUsuariosConfiguraveis();
 
   const [cargos] = await connection.query(`
     SELECT c.id, c.cargo AS nome, c.idsetor,
@@ -170,12 +184,30 @@ async function listarConfiguracao(recursosLiberados = null) {
   };
 }
 
+async function listarUsuariosDoMesmoAmbiente(usuario) {
+  try {
+    const [rows] = await connection.query(`
+      SELECT f.id
+      FROM funcionarios f
+      LEFT JOIN sistema_empresa_usuarios alvo ON alvo.id_usuario = f.id
+      LEFT JOIN sistema_empresa_usuarios gestor ON gestor.id_usuario = ?
+      WHERE f.id <> ? AND alvo.id_empresa_saas <=> gestor.id_empresa_saas
+    `, [usuario.id, usuario.id]);
+    return new Set(rows.map(item => Number(item.id)));
+  } catch (erro) {
+    if (erro.code !== 'ER_NO_SUCH_TABLE' || usuario.saas?.modo_saas) throw erro;
+    const [rows] = await connection.query('SELECT id FROM funcionarios WHERE id <> ?', [usuario.id]);
+    return new Set(rows.map(item => Number(item.id)));
+  }
+}
+
 async function listarMinhasPermissoes(idUsuario) {
   await garantirTabelas();
+  await garantirColunaSetorColaborador();
   const id = Number(idUsuario);
   const [usuarioRows] = await connection.query(
-    `SELECT f.id, f.cargo, f.idnvlacesso,
-            c.idsetor AS setor,
+    `SELECT f.id, f.cargo,
+            ${setorColaboradorSQL} AS setor,
             COALESCE(c.nivel_acesso, 0) AS nivel_cargo,
             COALESCE(s.nivel_acesso, 0) AS nivel_setor
      FROM funcionarios f
@@ -188,7 +220,6 @@ async function listarMinhasPermissoes(idUsuario) {
   if (!usuario) return {};
 
   const administrador = id === 999
-    || Number(usuario.idnvlacesso) === 99
     || Number(usuario.nivel_cargo) === 99
     || Number(usuario.nivel_setor) === 99;
 
@@ -197,6 +228,7 @@ async function listarMinhasPermissoes(idUsuario) {
     return Object.fromEntries(recursos.map(recurso => [recurso.chave, {
       recurso: recurso.chave,
       configurado: true,
+      origem: 'administrador',
       visualizar: true,
       adicionar: true,
       editar: true,
@@ -214,20 +246,34 @@ async function listarMinhasPermissoes(idUsuario) {
        OR (tipo_alvo = 'usuario' AND id_alvo = ?)
   `, [usuario.setor, usuario.cargo, id]);
 
-  const permissoes = {};
+  return resolverVinculos(vinculos);
+}
+
+function resolverVinculos(vinculos) {
+  const visualizacao = new Map();
+  const individuais = new Map();
   for (const vinculo of vinculos) {
-    const atual = {
-      recurso: vinculo.recurso,
-      configurado: true,
-      visualizar: Boolean(vinculo.visualizar),
-      adicionar: Boolean(vinculo.adicionar),
-      editar: Boolean(vinculo.editar),
-      excluir: Boolean(vinculo.excluir),
-      prioridade: { setor: 1, cargo: 2, usuario: 3 }[vinculo.tipo] || 0
-    };
-    if (!permissoes[vinculo.recurso] || atual.prioridade >= permissoes[vinculo.recurso].prioridade) {
-      permissoes[vinculo.recurso] = atual;
+    const { recurso, tipo } = vinculo;
+    const prioridade = PRIORIDADE_VINCULO[tipo];
+    if (tipo === 'usuario') individuais.set(recurso, vinculo);
+    if (!visualizacao.has(recurso) || visualizacao.get(recurso).prioridade < prioridade) {
+      visualizacao.set(recurso, { vinculo, prioridade });
     }
+  }
+
+  const permissoes = {};
+  for (const [recurso, { vinculo, prioridade }] of visualizacao) {
+    const visualizar = Boolean(normalizarBooleano(vinculo.visualizar));
+    const individual = individuais.get(recurso);
+    permissoes[recurso] = {
+      recurso,
+      configurado: true,
+      origem: vinculo.tipo,
+      idOrigem: vinculo.idAlvo,
+      visualizar,
+      ...Object.fromEntries(ACOES_INDIVIDUAIS.map(acao => [acao, visualizar && Boolean(normalizarBooleano(individual?.[acao]))])),
+      prioridade
+    };
   }
 
   return permissoes;
@@ -310,9 +356,7 @@ async function salvarVinculo(dados, usuarioId) {
     tipo,
     id,
     normalizarBooleano(dados.visualizar),
-    normalizarBooleano(dados.adicionar),
-    normalizarBooleano(dados.editar),
-    normalizarBooleano(dados.excluir),
+    ...ACOES_INDIVIDUAIS.map(acao => tipo === 'usuario' ? normalizarBooleano(dados[acao]) : 0),
     Number(usuarioId) || null
   ]);
 
@@ -331,7 +375,12 @@ async function excluirVinculo(dados) {
 
 module.exports = {
   listarConfiguracao,
+  listarRecursos,
+  listarUsuariosConfiguraveis,
+  listarUsuariosDoMesmoAmbiente,
   listarMinhasPermissoes,
+  resolverVinculos,
+  alvoEhAdministrador,
   salvarVinculo,
   excluirVinculo
 };

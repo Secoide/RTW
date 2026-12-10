@@ -1,7 +1,7 @@
 <div class="painel_pagina">
     <div class="painel_menuSuperior programacao-toolbar">
         <div class="programacao-toolbar-grupo programacao-toolbar-acoes">
-            <button id="bt_abrir_NovaOS" type="button" data-roles="6,7,99" data-permission="menu.programacao" data-permission-action="adicionar"
+            <button id="bt_abrir_NovaOS" type="button" data-programacao-acao="adicionar"
                 class="programacao-top-btn programacao-top-btn-primary" title="Cadastrar OS">
                 <i class="fa-solid fa-plus"></i>
                 <span>Nova OS</span>
@@ -54,7 +54,7 @@
 
                 <input id="seletor_data" class="tbx_data tbx_teste glass" type="date" value="">
             </div>
-            <button id="btnProgramacaoAjustes" type="button" class="programacao-ajustes-btn"
+            <button id="btnProgramacaoAjustes" type="button" data-programacao-acao="exportar" class="programacao-ajustes-btn"
                 title="Ajustes da programação">
                 <i class="fa-solid fa-gear"></i>
             </button>
@@ -155,13 +155,13 @@
                         <input type="text" name="" class="pesquisarOS" placeholder="Pesquisar OS...">
                         <span class="clear-btn">&times;</span>
                     </div>
-                    <div class="exportBtn" title="Exportar programação">
+                    <div class="exportBtn" data-programacao-acao="exportar" title="Exportar programação">
                         <i class="fa-solid fa-download"></i>
                     </div>
                 </div>
                 <div class="filtroLadoDir">
                     <div title="Trasnferir Colaboradores">
-                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs"></i>
+                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs" data-programacao-acao="editar"></i>
                     </div>
                     <div class="filtro_prioridade_btn filtroPrioridade" title="Filtrar prioridade: Alta">
                         <i class="fa-solid fa-flag" style="cursor: pointer;"></i>
@@ -197,13 +197,13 @@
                         <input type="text" name="" class="pesquisarOS" placeholder="Pesquisar OS...">
                         <span class="clear-btn">&times;</span>
                     </div>
-                    <div class="exportBtn" title="Exportar programação">
+                    <div class="exportBtn" data-programacao-acao="exportar" title="Exportar programação">
                         <i class="fa-solid fa-download"></i>
                     </div>
                 </div>
                 <div class="filtroLadoDir">
                     <div title="Trasnferir Colaboradores">
-                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs"></i>
+                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs" data-programacao-acao="editar"></i>
                     </div>
                     <div class="filtro_prioridade_btn filtroPrioridade" title="Filtrar prioridade: Alta">
                         <i class="fa-solid fa-flag" style="cursor: pointer;"></i>
@@ -237,13 +237,13 @@
                         <input type="text" name="" class="pesquisarOS" placeholder="Pesquisar OS...">
                         <span class="clear-btn">&times;</span>
                     </div>
-                    <div class="exportBtn" title="Exportar programação">
+                    <div class="exportBtn" data-programacao-acao="exportar" title="Exportar programação">
                         <i class="fa-solid fa-download"></i>
                     </div>
                 </div>
                 <div class="filtroLadoDir">
                     <div title="Trasnferir Colaboradores">
-                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs"></i>
+                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs" data-programacao-acao="editar"></i>
                     </div>
                     <div class="filtro_prioridade_btn filtroPrioridade" title="Filtrar prioridade: Alta">
                         <i class="fa-solid fa-flag" style="cursor: pointer;"></i>
@@ -277,13 +277,13 @@
                         <input type="text" name="" class="pesquisarOS" placeholder="Pesquisar OS...">
                         <span class="clear-btn">&times;</span>
                     </div>
-                    <div class="exportBtn" title="Exportar programação">
+                    <div class="exportBtn" data-programacao-acao="exportar" title="Exportar programação">
                         <i class="fa-solid fa-download"></i>
                     </div>
                 </div>
                 <div class="filtroLadoDir">
                     <div title="Trasnferir Colaboradores">
-                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs"></i>
+                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs" data-programacao-acao="editar"></i>
                     </div>
                     <div class="filtro_prioridade_btn filtroPrioridade" title="Filtrar prioridade: Alta">
                         <i class="fa-solid fa-flag" style="cursor: pointer;"></i>
@@ -317,13 +317,13 @@
                         <input type="text" name="" class="pesquisarOS" placeholder="Pesquisar OS...">
                         <span class="clear-btn">&times;</span>
                     </div>
-                    <div class="exportBtn" title="Exportar programação">
+                    <div class="exportBtn" data-programacao-acao="exportar" title="Exportar programação">
                         <i class="fa-solid fa-download"></i>
                     </div>
                 </div>
                 <div class="filtroLadoDir">
                     <div title="Trasnferir Colaboradores">
-                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs"></i>
+                        <i class="fa-solid fa-arrows-turn-right bt_transferirColabs" data-programacao-acao="editar"></i>
                     </div>
                     <div class="filtro_prioridade_btn filtroPrioridade" title="Filtrar prioridade: Alta">
                         <i class="fa-solid fa-flag" style="cursor: pointer;"></i>
@@ -414,7 +414,7 @@
         <!-- pode remover se não quiser mostrar nada -->
         <!-- <div id="resumoDatas" class="texto-aux" style="display:none"></div> -->
 
-        <button id="confirmarTransferencia" class="bt_padrao bt_cad">Confirmar</button>
+        <button id="confirmarTransferencia" data-programacao-acao="editar" class="bt_padrao bt_cad">Confirmar</button>
     </div>
 </div>
 
@@ -473,9 +473,9 @@
 
         <label>Texto:</label>
 
-        <input type="text" id="anotacaoTexto">
+        <input type="text" id="anotacaoTexto" data-programacao-acao="editar" data-programacao-campo>
 
-        <button id="btnAdicionarAnotacao" class="bt_padrao bt_cad">
+        <button id="btnAdicionarAnotacao" data-programacao-acao="editar" class="bt_padrao bt_cad">
             + Adicionar anotação
         </button>
 

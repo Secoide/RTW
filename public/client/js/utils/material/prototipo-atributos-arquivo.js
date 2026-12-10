@@ -31,6 +31,20 @@ export function criarEstadoVazio() {
   };
 }
 
+export function recuperarOpcoesDasRelacoes(estado) {
+  for (const [chave, selecionadas] of Object.entries(estado.relacoes)) {
+    if (!relacao(chave) || !textos(selecionadas) || !selecionadas.length) continue;
+
+    const [, destino] = chave.split("::");
+    const cadastradas = estado.opcoesPersonalizadas[destino];
+    estado.opcoesPersonalizadas[destino] = [...new Set([
+      ...(Array.isArray(cadastradas) ? cadastradas : []),
+      ...selecionadas
+    ])];
+  }
+  return estado;
+}
+
 export function exportarPrototipoJson(estado) {
   return JSON.stringify({ formato, versao, configuracao: estado }, null, 2);
 }
@@ -82,5 +96,5 @@ export function lerPrototipoJson(conteudo) {
     ...item,
     valoresPai: item.valoresPai ?? (item.valorPai ? [item.valorPai] : [])
   }));
-  return estado;
+  return recuperarOpcoesDasRelacoes(estado);
 }

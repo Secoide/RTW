@@ -225,7 +225,7 @@ async function excluirEmpresa() {
 
 function renderRecursos() {
   const selecionados = new Set(state.recursosEmpresa);
-  const recursosNovos = ["menu.catalogo_materiais", "menu.materiais", "menu.estoque", "menu.prototipo_atributos", "menu.spda", "tool.calibracoes"];
+  const recursosNovos = ["menu.fluxo_geral_materiais", "menu.catalogo_materiais", "menu.materiais", "menu.estoque", "menu.prototipo_atributos", "menu.spda", "tool.calibracoes"];
   byId("ownerRecursosLista").innerHTML = state.recursos.map(recurso => `
     <label class="owner-resource ${recursosNovos.includes(recurso.chave) ? "owner-resource-novo" : ""}">
       <input type="checkbox" value="${escapeHtml(recurso.chave)}" ${selecionados.has(recurso.chave) ? "checked" : ""}>

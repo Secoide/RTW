@@ -27,6 +27,9 @@ function tratarErroSocket(data) {
 
 export function handleSocketMessage(data, socket) {
     switch (data.acao) {
+        case 'materiais_fluxo_alterado':
+            document.dispatchEvent(new Event('materiais:fluxo-alterado'));
+            break;
         case "atualizar_usuarios_online":
             atualizarUsuariosOnline(data);
             break;

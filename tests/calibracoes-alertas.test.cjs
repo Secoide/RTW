@@ -3,7 +3,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const raiz=path.join(__dirname,'..');
 function carregar(op={}){
  const calls=[];const model={usuariosEngenharia:async id=>{calls.push({usuarios:id});return op.naoEngenharia?[]:id===null||id===undefined?[{id:1},{id:2}]:[{id}];},vigentes:async(s,h)=>{calls.push({vigentes:s,hoje:h});return op.equipamentos||[];},sincronizar:async(s,u,a)=>{calls.push({escopo:s,usuario:u,alertas:a});if(op.falhar)throw new Error('db');}};
- const ctx={module:{exports:{}},require:n=>n.includes('model')?model:{buscarContextoUsuario:async id=>op.saas||{modo_saas:false}},Date,Intl,console,setInterval:()=>({unref(){}})};
+ const ctx={module:{exports:{}},require:n=>{
+  if(n.endsWith('permissoes.model'))return {listarMinhasPermissoes:async()=>op.permissoes||{'menu.ferramentas':{configurado:true,visualizar:true}}};
+  if(n.endsWith('calibracoes-permissoes.service'))return require('../src/server/services/calibracoes-permissoes.service');
+  return n.includes('model')?model:{buscarContextoUsuario:async id=>op.saas||{modo_saas:false}};
+ },Date,Intl,console,setInterval:()=>({unref(){}})};
  vm.runInNewContext(fs.readFileSync(path.join(raiz,'src/server/services/calibracoesAlertas.service.js'),'utf8'),ctx);return {s:ctx.module.exports,calls};
 }
 const equipamento={id:'meter',nome:'Luxímetro',numero_serie:'0607',data_calibracao:'2025-11-28'};
@@ -21,6 +25,8 @@ test('only Engineering users with contracted access receive equipment alerts in 
  assert.equal(await s.sincronizarUsuario(user,new Date('2026-10-29T12:00:00Z')),7);const call=calls.find(c=>c.alertas);assert.equal(call.escopo,7);assert.equal(call.usuario,1);assert.equal(call.alertas.length,1);
  const semLicenca=carregar();assert.equal(await semLicenca.s.sincronizarUsuario({id:1,saas:{modo_saas:true,empresa:{id_empresa_saas:8},recursos:[]}}),null);assert.equal(semLicenca.calls.length,0);
  const fora=carregar({naoEngenharia:true});assert.equal(await fora.s.sincronizarUsuario(user),null);assert(!fora.calls.some(c=>c.vigentes));
+ const negado=carregar({permissoes:{'menu.ferramentas':{configurado:true,visualizar:true},'tool.calibracoes':{configurado:true,visualizar:false}}});
+ assert.equal(await negado.s.sincronizarUsuario(user),null);assert(!negado.calls.some(c=>c.alertas));
  assert.equal(s.escopoPermitido({saas:{modo_saas:true,empresa:null,recursos:['tool.calibracoes']}}),null);
 });
 test('polling deduplicates concurrent checks and mutations invalidate the tenant cache',async()=>{
@@ -52,7 +58,7 @@ test('calibration preference is local per user and independent of general alerts
  const data=new Map(),sess=new Map([['id_usuario','1']]),nodes=new Map();
  const localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},sessionStorage={getItem:k=>sess.get(k)||null};
  const ctx={localStorage,sessionStorage,document:{getElementById:id=>nodes.get(id)||null}};vm.createContext(ctx);
- vm.runInContext(fs.readFileSync(path.join(raiz,'public/client/js/services/ui/user-preferences.js'),'utf8').replace(/export /g,''),ctx);
+ vm.runInContext(fs.readFileSync(path.join(raiz,'public/client/js/services/ui/user-preferences.js'),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,''),ctx);
  assert.equal(vm.runInContext('carregarPreferencias().notificacoesCalibracoes',ctx),true);nodes.set('prefNotifCalibracoes',{checked:false});vm.runInContext('salvarPreferencias(lerFormulario())',ctx);
  assert.equal(JSON.parse(data.get('preferencias_usuario_1')).notificacoesCalibracoes,false);sess.set('id_usuario','2');assert.equal(vm.runInContext('carregarPreferencias().notificacoesCalibracoes',ctx),true);
  const nctx={localStorage,sessionStorage,document:{readyState:'loading',addEventListener(){}},$:()=>({on(){}}),console};vm.createContext(nctx);vm.runInContext(fs.readFileSync(path.join(raiz,'public/client/js/services/sockets/socket-notifications.js'),'utf8').replace(/export /g,''),nctx);

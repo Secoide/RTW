@@ -4,12 +4,17 @@
     <div>
       <strong>Estoque</strong>
     </div>
-    <button id="btnAtualizarEstoque" class="bt_padrao bt_atualizar">
-      <i class="fa-solid fa-rotate"></i> Atualizar
-    </button>
+    <div class="estoque-head-actions">
+      <button id="btnEstoqueFiltros" type="button" aria-controls="estoqueFiltros" aria-expanded="false">
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros
+      </button>
+      <button id="btnAtualizarEstoque" class="bt_padrao bt_atualizar">
+        <i class="fa-solid fa-rotate"></i> Atualizar
+      </button>
+    </div>
   </section>
 
-  <section class="estoque-filtros">
+  <section id="estoqueFiltros" class="estoque-filtros" aria-label="Filtros do estoque">
     <label class="estoque-filtro-busca">
       <i class="fa-solid fa-magnifying-glass"></i>
       <input id="estoqueBuscaListas" type="search" placeholder="Buscar lista, OS ou cliente..." aria-label="Buscar listas">
@@ -46,6 +51,15 @@
     <button id="btnLimparFiltrosEstoque" type="button" title="Limpar filtros">
       <i class="fa-solid fa-filter-circle-xmark"></i>
     </button>
+
+    <div class="estoque-ordenacao-mobile">
+      <label for="estoqueOrdenarMaterialCampo">Ordenar materiais por</label>
+      <select id="estoqueOrdenarMaterialCampo"></select>
+      <select id="estoqueOrdenarMaterialDirecao" aria-label="Direção da ordenação dos materiais">
+        <option value="asc">Crescente</option>
+        <option value="desc">Decrescente</option>
+      </select>
+    </div>
   </section>
 
   <section class="estoque-layout">
@@ -77,9 +91,11 @@
       <div class="estoque-detalhe-head">
         <div>
           <strong id="estoqueListaTitulo">Selecione uma lista</strong>
-          <span id="estoqueListaResumo">Clique em um bloco à esquerda para iniciar a separação.</span>
+          <span id="estoqueListaResumo">Selecione uma lista para iniciar a separação.</span>
         </div>
         <div class="estoque-detalhe-actions">
+          <button id="btnEstoqueComecarSeparacao" class="bt_padrao" hidden><i class="fa-solid fa-play"></i> Começar separação</button>
+          <button id="btnEstoqueEncerrarSeparacao" class="bt_padrao" hidden><i class="fa-solid fa-stop"></i> Encerrar separação</button>
           <button id="btnEstoqueExportarPDF" class="bt_padrao bt_atualizar" hidden>
             <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
@@ -92,7 +108,7 @@
       <div id="estoqueDetalheResumo" class="estoque-resumo-grid" hidden></div>
 
       <div class="table-container table-padrao estoque-table-wrap">
-        <table id="estoqueMaterialTable">
+        <table id="estoqueMaterialTable" role="table" aria-label="Materiais da lista">
           <thead>
             <tr>
               <th data-sort="categoria">Categoria</th>
@@ -157,6 +173,12 @@
         </div>
         <button type="button" id="btnConferenciaProximo" title="Próximo material">
           <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+      <div class="estoque-conferencia-final">
+        <span id="conferenciaStatusFinal" role="status" aria-live="polite"></span>
+        <button type="button" id="btnConcluirConferenciaEstoque" disabled>
+          <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Concluir conferência
         </button>
       </div>
     </div>

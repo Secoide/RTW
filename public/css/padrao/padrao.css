@@ -949,29 +949,26 @@ input[type="checkbox"] {
    ðŸŽ… PAPAI NOEL (PADRÃƒO ATUAL)
 ========================================================= */
 
-/* Wrapper que faz o corte */
 .santa-walk-wrapper {
     position: fixed;
-    top: -50px;
-    left: -160px;
-    height: 50px;
+    inset: 0;
     overflow: hidden;
     z-index: 1700;
     pointer-events: none;
 }
 
-/* GIF do Noel (tamanho real) */
 .santa-walk {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 72px;
     height: 54px;
-    /* GIF real */
     display: block;
+    transform: translate(var(--santa-x, 0), var(--santa-y, -100%)) scaleX(var(--santa-direcao, 1));
 }
 
-.santa-drop {
-    position: fixed;
-    z-index: 1800;
-    pointer-events: none;
-    filter: drop-shadow(2px 4px 6px rgba(0, 0, 0, 0.45));
+.santa-walk-left {
+    --santa-direcao: -1;
 }
 
 /* =========================================================
